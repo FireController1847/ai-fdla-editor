@@ -29,6 +29,15 @@ export const turingExamples: Example[] = [
       [4,4,'A','A','R'],[4,1,'a','A','R'],[4,5,'B','B','R'],
       [5,5,'B','B','R'],[5,6,'C','C','R'],[6,6,'C','C','R'],[6,7,BLANK,BLANK,'R']
     ]) },
+  { name:'aⁿbⁿaⁿ — Equal three blocks', description:'Mark leading a, middle b and trailing a with distinct work symbols; return to M after each triple.', word:'aabbaa', excluded:['M','A','B','C'],
+    create:()=>build(['START','STATE','STATE','STATE','STATE','STATE','STATE','ACCEPT'],[
+      [0,1,'a','M','R'],[0,7,BLANK,BLANK,'R'],
+      [1,1,'a','a','R'],[1,1,'B','B','R'],[1,2,'b','B','R'],
+      [2,2,'b','b','R'],[2,2,'C','C','R'],[2,3,'a','C','L'],
+      [3,3,'a','a','L'],[3,3,'b','b','L'],[3,3,'A','A','L'],[3,3,'B','B','L'],[3,3,'C','C','L'],[3,4,'M','M','R'],
+      [4,4,'A','A','R'],[4,1,'a','A','R'],[4,5,'B','B','R'],
+      [5,5,'B','B','R'],[5,6,'C','C','R'],[6,6,'C','C','R'],[6,7,BLANK,BLANK,'R']
+    ]) },
   { name:'Repeated configuration', description:'Move right and left forever on a blank tape.', word:'', excluded:[],
     create:()=>build(['START','STATE'],[[0,1,BLANK,BLANK,'R'],[1,0,BLANK,BLANK,'L']]) },
   { name:'Left boundary crash', description:'Attempt to move left from cell zero.', word:'', excluded:[],

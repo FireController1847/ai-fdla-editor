@@ -1,5 +1,9 @@
 # Transition Graph
 
+## v0.7.0
+
+- **Examples:** Add the EVEN-EVEN parity graph.
+
 ## v0.6.0
 
 - **Examples:** Shared example selection dialog and multiple ready-to-use examples.

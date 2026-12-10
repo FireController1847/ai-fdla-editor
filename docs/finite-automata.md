@@ -84,3 +84,6 @@ properties remain available by right-click or double-click. A rejected test
 word is not itself a structural defect.
 
 See [graph JSON and local drafts](graph-document.md) for file format and autosave behavior.
+
+The EVEN-EVEN example accepts words over {a,b} with both symbol counts even,
+regardless of order, including Λ. The four states track the two parities.

@@ -53,7 +53,7 @@ All seven applications are available as initial working editors. The table below
 | **Finite Automata** | Construct deterministic finite-state machines visually on a dotted snap grid, preview transition tables, validate completeness, and trace input strings. |
 | **Transition Graph** | Visually construct nondeterministic transition graphs with multiple start states, word-labeled and null transitions, and test input membership with accepting-path traces. |
 | **Context-Free Grammar** | Edit vertical production rules, infer symbols, test word membership and select leftmost derivations with parse-tree previews. |
-| **Pushdown Automata** | Construct instruction-based PDA, DPDA and two-stack PDA graphs, test words and inspect tape/stack traces. |
+| **Pushdown Automata** | Construct instruction-based PDA, DPDA and two-stack PDA graphs, test words and inspect tape/stack traces, with manual nondeterministic choices and backtracking. |
 | **Post Machine** | Construct deterministic queue-based READ and ADD graphs and inspect the store trace. |
 | **Turing Machine** | Construct deterministic read/write/move graphs, inspect tape/head traces, and distinguish acceptance, rejection, crashes and loops. |
 

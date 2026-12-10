@@ -37,3 +37,19 @@ Instruction nodes follow operation-specific shapes: rectangular PUSH,
 diamond READ/POP, and oval START/ACCEPT/REJECT. Halts and START have no
 secondary name on the canvas. Input and stack traces are continuous strips
 with shared cell borders. Δ is reserved for blanks, not an alphabet symbol.
+
+For PDA and 2PDA, the Test word execution mode can switch between Automatic
+search and Manual choices. Manual Next executes a uniquely matching exit;
+when multiple exits match the current READ, POP or START, the user selects
+one. Previous restores the prior configuration and discards the abandoned
+suffix, allowing another choice. Reset starts again. The tape/stack tracker
+and trace table reflect the selected path, not a precomputed accepting trace.
+A rejected path is not evidence that the input is outside the language; use
+Automatic search for membership. Manual paths are limited to 12,000
+configurations and 128 characters per stack. Changing the machine, input or
+execution mode resets the trace. DPDA has no branch chooser.
+
+The aⁿbⁿ example (n ≥ 0) is available in all variants. The aⁿbⁿaⁿ example
+is available only in 2PDA: it counts leading a on stack 1, transfers a marker
+to stack 2 for each b, verifies stack 1 is empty, and pops stack 2 for trailing
+a. The language is not context-free, so no single-stack PDA can recognize it.

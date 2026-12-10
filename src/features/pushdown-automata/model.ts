@@ -74,13 +74,54 @@ export function diagnostics(machine: PdaMachine, mode: Mode): GraphDiagnostic[] 
 export interface Configuration { state: number; offset: number; stacks: [string[], string[]]; previous: number; action: string }
 export interface PdaResult { status: 'accepted' | 'rejected' | 'unknown' | 'invalid'; message: string; path: Configuration[] }
 const MAX_CONFIGURATIONS = 12000, MAX_STACK = 128, MAX_WORK = 100000;
-export function simulate(machine: PdaMachine, mode: Mode, input: string): PdaResult {
-  const fail = (status: PdaResult['status'], message: string): PdaResult => ({ status, message, path: [] });
-  if (diagnostics(machine, mode).length) return fail('invalid', 'Check the graph before testing.');
-  const word = Array.from(['Λ', 'ʌ', BLANK].includes(input) ? '' : input);
-  if (word.length > 128) return fail('unknown', 'Input exceeds 128 symbols.');
+export const MAX_MANUAL_STEPS = MAX_CONFIGURATIONS;
+export const inputSymbols = (input: string): string[] => Array.from(['Λ', 'ʌ', BLANK].includes(input) ? '' : input);
+export interface PdaChoices {
+  status: 'ready' | 'accepted' | 'rejected' | 'unknown' | 'invalid';
+  message: string;
+  choices: Configuration[];
+}
+export function initialize(machine: PdaMachine, mode: Mode, input: string): PdaChoices {
+  if (diagnostics(machine, mode).length) return { status:'invalid', message:'Check the graph before testing.', choices:[] };
+  const word = inputSymbols(input);
+  if (word.length > 128) return { status:'unknown', message:'Input exceeds 128 symbols.', choices:[] };
   const outside = word.find(s => !machine.alphabet.includes(s));
-  if (outside !== undefined) return fail('rejected', 'Outside input alphabet: ' + outside);
+  if (outside !== undefined) return { status:'rejected', message:'Outside input alphabet: ' + outside, choices:[] };
+  const start = machine.states.find(s => s.operation === 'START')!;
+  return { status:'ready', message:'Ready to step.', choices:[{state:start.id,offset:0,stacks:[[],[]],previous:-1,action:'Initial configuration'}] };
+}
+// The operation is applied once, then all matching exits receive the same
+// immutable result. Automatic search and manual stepping share this kernel.
+function expand(node: PdaState, c: Configuration, word: readonly string[], outgoing: readonly Transition[], previous: number): PdaChoices {
+  if (node.operation === 'ACCEPT') return c.offset === word.length
+    ? {status:'accepted',message:'Accepted — this path consumed the input.',choices:[]}
+    : {status:'rejected',message:'This path reached ACCEPT with unread input.',choices:[]};
+  if (node.operation === 'REJECT') return {status:'rejected',message:'This path reached REJECT.',choices:[]};
+  const stacks: [string[],string[]] = [c.stacks[0].slice(),c.stacks[1].slice()];
+  const stack = stacks[node.stack-1];
+  let offset=c.offset,label='',action:string=node.operation;
+  switch(node.operation) {
+    case 'READ': label=word[offset]??BLANK; if(offset<word.length)offset++; action+=' '+label; break;
+    case 'POP': label=stack.shift()??BLANK; action+=' '+label+' (stack '+node.stack+')'; break;
+    case 'PUSH': stack.unshift(node.symbol); action+=' '+node.symbol+' (stack '+node.stack+')'; break;
+  }
+  const matches=outgoing.filter(t=>t.symbol===label);
+  if(!matches.length)return {status:'rejected',message:'This path has no matching exit for '+action+'.',choices:[]};
+  if(stacks.some(s=>s.length>MAX_STACK))return {status:'unknown',message:'Stack limit reached; this path is undetermined.',choices:[]};
+  return {status:'ready',message:matches.length>1?'Choose one of '+matches.length+' matching exits.':'Ready to step.',
+    choices:matches.map(t=>({state:t.to,offset,stacks,previous,action}))};
+}
+export function nextConfigurations(machine: PdaMachine, input: string, current: Configuration, index: number): PdaChoices {
+  const node=machine.states.find(s=>s.id===current.state);
+  if(!node)return {status:'invalid',message:'State no longer exists.',choices:[]};
+  const next=expand(node,current,inputSymbols(input),machine.transitions.filter(t=>t.from===node.id),index);
+  if(next.status==='ready' && index>=MAX_MANUAL_STEPS-1)return {status:'unknown',message:'Manual step limit reached; this path is undetermined.',choices:[]};
+  return next;
+}
+export function simulate(machine: PdaMachine, mode: Mode, input: string): PdaResult {
+  const initial = initialize(machine,mode,input);
+  if(initial.status!=='ready') return {status:initial.status,message:initial.message,path:[]};
+  const word=inputSymbols(input);
   const states = new Map(machine.states.map(s => [s.id, s]));
   const edges = new Map<number, Transition[]>();
   for (const t of machine.transitions) { const list = edges.get(t.from) ?? []; list.push(t); edges.set(t.from, list); }
@@ -92,8 +133,7 @@ export function simulate(machine: PdaMachine, mode: Mode, input: string): PdaRes
     if (queue.length >= MAX_CONFIGURATIONS || c.stacks.some(s => s.length > MAX_STACK)) { limited = true; return; }
     seen.add(key); queue.push(c);
   }
-  const start = machine.states.find(s => s.operation === 'START')!;
-  enqueue({ state: start.id, offset: 0, stacks: [[], []], previous: -1, action: 'Initial configuration' });
+  enqueue(initial.choices[0]);
   function path(index: number): Configuration[] {
     const result: Configuration[] = [];
     for (let at = index; at !== -1; at = queue[at].previous) result.push(queue[at]);
@@ -101,21 +141,13 @@ export function simulate(machine: PdaMachine, mode: Mode, input: string): PdaRes
   }
   for (let i = 0; i < queue.length; i++) {
     const c = queue[i], node = states.get(c.state)!;
-    if (node.operation === 'ACCEPT' && c.offset === word.length) return { status: 'accepted', message: 'Accepted', path: path(i) };
-    if (halt(node.operation)) { dead = i; continue; }
-    const stacks: [string[], string[]] = [c.stacks[0].slice(), c.stacks[1].slice()];
-    const stack = stacks[node.stack - 1];
-    let offset = c.offset, label = '', action: string = node.operation;
-    switch (node.operation) {
-      case 'READ': label = word[offset] ?? BLANK; if (offset < word.length) offset++; action += ' ' + label; break;
-      case 'POP': label = stack.shift() ?? BLANK; action += ' ' + label + ' (stack ' + node.stack + ')'; break;
-      case 'PUSH': stack.unshift(node.symbol); action += ' ' + node.symbol + ' (stack ' + node.stack + ')'; break;
-    }
-    const outgoing = (edges.get(node.id) ?? []).filter(t => t.symbol === label);
-    if (!outgoing.length) dead = i;
-    for (const edge of outgoing) {
-      if (++work > MAX_WORK) { limited = true; break; }
-      enqueue({ state: edge.to, offset, stacks, previous: i, action });
+    const next=expand(node,c,word,edges.get(node.id)??[],i);
+    if(next.status==='accepted') return {status:'accepted',message:'Accepted',path:path(i)};
+    if(next.status==='unknown') limited=true;
+    if(next.status!=='ready') {dead=i;continue;}
+    for(const candidate of next.choices) {
+      if(++work>MAX_WORK){limited=true;break;}
+      enqueue(candidate);
     }
     if (work > MAX_WORK) break;
   }

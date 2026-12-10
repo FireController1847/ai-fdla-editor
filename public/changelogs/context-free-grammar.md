@@ -1,5 +1,10 @@
 # Context-Free Grammar
 
+## v0.6.0
+
+- **Layout:** Reuse the shared collapsible three-column workspace, with tools, workspace and analysis on the left and symbols and derivation testing on the right.
+- **Examples:** Explicitly label the existing aⁿbⁿ example.
+
 ## v0.5.0
 
 - **Examples:** Shared example selection dialog and multiple ready-to-use examples.

@@ -10,8 +10,8 @@ import { WorkspaceDialog } from '../../components/workspace/workspace-dialog.ts'
 import { useDraft } from '../../components/workspace/use-draft.ts';
 import { downloadDocument } from '../../components/workspace/document.ts';
 import { PopupDialog } from '../../components/popup-dialog.ts';
-import { BLANK, OPERATIONS, branching, connect, deleteNode, diagnostics, emptyPda, examplePda, halt, place, simulate, stackAlphabet, sync,
-  type Mode, type Operation, type PdaMachine, type PdaState } from './model.ts';
+import { BLANK, OPERATIONS, branching, connect, deleteNode, diagnostics, emptyPda, examplePda, halt, place, simulate, stackAlphabet, sync, initialize, nextConfigurations,
+  type Mode, type Operation, type PdaMachine, type PdaState, type Configuration } from './model.ts';
 import '../../components/graph/graph.css';
 import './pushdown-automata.css';
 
@@ -36,9 +36,36 @@ export const PushdownAutomata = defineComponent({
     const leftCollapsed = ref(false), rightCollapsed = ref(false);
     const popup = ref<'properties' | 'validation' | 'table' | 'trace' | 'new' | 'example' | 'load' | null>(null);
     const issues = computed(() => diagnostics(machine.value, mode.value));
-    const result = computed(() => simulate(machine.value, mode.value, word.value));
-    const current = computed(() => result.value.path[step.value]);
-    watch(result, () => { step.value = 0; });
+    const manual = ref(false);
+    const manualEnabled = computed(() => mode.value !== 'dpda' && manual.value);
+    const manualHistory = ref<Configuration[]>([]);
+    const initial = computed(() => initialize(machine.value, mode.value, word.value));
+    const autoResult = computed(() => simulate(machine.value, mode.value, word.value));
+    const manualCurrent = computed(() => manualHistory.value.at(-1));
+    const manualNext = computed(() => manualCurrent.value
+      ? nextConfigurations(machine.value, word.value, manualCurrent.value, manualHistory.value.length - 1)
+      : initial.value);
+    function resetManual() { manualHistory.value = initial.value.status === 'ready' ? initial.value.choices.slice() : []; }
+    watch([machine, mode, word, manualEnabled], () => { step.value = 0; resetManual(); }, { deep: true, immediate: true });
+    const result = computed(() => manualEnabled.value
+      ? { status: manualNext.value.status, message: manualNext.value.message, path: manualHistory.value }
+      : autoResult.value);
+    const cursor = computed(() => manualEnabled.value ? Math.max(0, manualHistory.value.length - 1) : step.value);
+    const current = computed(() => result.value.path[cursor.value]);
+    function follow(index: number) {
+      if (!manualEnabled.value || !manualCurrent.value) return;
+      const choice = manualNext.value.choices[index];
+      if (manualNext.value.status === 'ready' && choice) manualHistory.value.push(choice);
+    }
+    function rewind() {
+      if (manualEnabled.value) { if (manualHistory.value.length > 1) manualHistory.value.pop(); }
+      else if (step.value > 0) step.value--;
+    }
+    function resetTrace() { if (manualEnabled.value) resetManual(); else step.value = 0; }
+    function advanceTrace() {
+      if (manualEnabled.value) { if (manualNext.value.choices.length === 1) follow(0); }
+      else if (step.value < result.value.path.length - 1) step.value++;
+    }
     const selectedState = computed(() => {
       const s = selected.value;
       return s?.kind === 'state' ? machine.value.states.find(n => n.id === s.id) : undefined;
@@ -195,15 +222,27 @@ export const PushdownAutomata = defineComponent({
       return card('Test word', [
         h('input', { class: 'graph-input', value: word.value, maxlength: 256, placeholder: 'Λ', 'aria-label': 'Test word',
           onInput: (e: Event) => { word.value = (e.target as HTMLInputElement).value; } }),
-        h('p', { role: 'status', class: ['graph-test-status', tested.status === 'accepted' ? 'graph-valid' : tested.status === 'unknown' ? 'graph-muted' : 'graph-warning'] }, tested.message),
-        h('p', { class: 'graph-muted' }, path.length ? 'Step ' + step.value + ' / ' + (path.length - 1) + ' · ' + nameFor(current.value?.state ?? -1) : 'No trace available'),
+        mode.value !== 'dpda' ? h('label', { class: 'pda-branch-input' }, [
+          h('span', { class: 'graph-muted' }, 'Execution mode'),
+          h('select', { class: 'graph-input', value: manualEnabled.value ? 'manual' : 'auto', 'aria-label': 'Execution mode',
+            onChange: (e: Event) => { manual.value = (e.target as HTMLSelectElement).value === 'manual'; } },
+            [h('option', { value: 'auto' }, 'Automatic search'), h('option', { value: 'manual' }, 'Manual choices')])
+        ]) : null,
+        h('p', { role: 'status', class: ['graph-test-status', tested.status === 'accepted' ? 'graph-valid' : tested.status === 'unknown' || tested.status === 'ready' ? 'graph-muted' : 'graph-warning'] }, tested.message),
+        h('p', { class: 'graph-muted' }, path.length ? 'Step ' + cursor.value + (manualEnabled.value ? '' : ' / ' + (path.length - 1)) + ' · ' + nameFor(current.value?.state ?? -1) : 'No trace available'),
         h('div', { class: 'graph-trace-controls' }, [
-          button('↺', () => { step.value = 0; }, step.value === 0, { title: 'Reset trace' }),
-          button('←', () => { step.value--; }, step.value === 0, { title: 'Previous step' }),
-          button('→', () => { step.value++; }, !path.length || step.value >= path.length - 1, { title: 'Next step' })
+          button('↺', resetTrace, cursor.value === 0, { title: 'Reset trace', 'aria-label': 'Reset trace' }),
+          button('←', rewind, cursor.value === 0, { title: 'Previous step', 'aria-label': 'Previous step' }),
+          button('→', advanceTrace, !path.length || (manualEnabled.value ? manualNext.value.choices.length !== 1 : cursor.value >= path.length - 1), { title: 'Next step', 'aria-label': 'Next step' })
         ]),
         h('p', { class: 'graph-muted' }, current.value?.action ?? 'Input tape'),
         tape(), stackView(0), mode.value === '2pda' ? stackView(1) : null,
+        manualEnabled.value && manualNext.value.choices.length > 1 && path.length ? h('div', { class: 'pda-choices' }, [
+          h('strong', 'Choose next instruction'),
+          h('p', { class: 'graph-muted' }, 'Only exits matching the current operation are shown.'),
+          ...manualNext.value.choices.map((choice, i) => button(choice.action + ' → ' + nameFor(choice.state) + ' · ' + (i+1), () => follow(i), false, { key:i, class:'graph-button pda-choice' }))
+        ]) : null,
+        manualEnabled.value ? h('p', { class: 'graph-muted' }, 'Manual results describe this path only. Backtrack to try another exit, or use automatic search to test membership.') : null,
         button('Trace table', () => { popup.value = 'trace'; }, !path.length)
       ]);
     }

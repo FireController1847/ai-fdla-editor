@@ -7,11 +7,12 @@ import { MAX_ROWS, NULL_WORD, START, summarize, validate, type ProductionRow } f
 import { decodeCfg, type CfgDocument } from './document.ts';
 import { membership } from './membership.ts';
 import { renderTree } from './tree-preview.ts';
+import '../../components/graph/graph.css';
 import './context-free-grammar.css';
 
 const examples = [
   { name: 'Simple productions', rows: [['S', 'A, a'], ['A', 'a']], word: 'a' },
-  { name: 'Equal a and b blocks', rows: [['S', 'aSb, Λ']], word: 'aabb' },
+  { name: 'aⁿbⁿ — Equal a and b blocks', rows: [['S', 'aSb, Λ']], word: 'aabb' },
   { name: 'One or more a (left recursion)', rows: [['S', 'Sa, a']], word: 'aaaaaaa' },
   { name: 'Ambiguous grammar', rows: [['S', 'SS, a']], word: 'aaa' },
   { name: 'Unit and null productions', rows: [['S', 'AB'], ['A', 'aA, Λ'], ['B', 'b']], word: 'aab' }
@@ -27,6 +28,7 @@ export const ContextFreeGrammar = defineComponent({
     const derivationIndex = ref(0);
     const selectedRow = ref<number | null>(null);
     const message = ref('');
+    const leftCollapsed = ref(false), rightCollapsed = ref(false);
     const popup = ref<'new' | 'example' | 'load' | 'validation' | 'tree' | null>(null);
     const validated = computed(() => validate(rows.value));
     const analysis = computed(() => validated.value.grammar ? summarize(validated.value.grammar) : null);
@@ -171,14 +173,17 @@ export const ContextFreeGrammar = defineComponent({
         ]) });
     }
 
-    return () => !draft.ready.value ? h('p', { role:'status' }, 'Restoring local grammar…') : h('div', { class: 'cfg-workspace' }, [
-      h('div', { class: 'cfg-main' }, [
+    return () => !draft.ready.value ? h('p', { role:'status' }, 'Restoring local grammar…') : h('div', { class: ['graph-workspace','cfg-workspace',leftCollapsed.value && 'graph-left-collapsed',rightCollapsed.value && 'graph-right-collapsed'] }, [
+      h('aside', { class: 'graph-sidebar graph-left cfg-sidebar', inert: leftCollapsed.value, 'aria-hidden': leftCollapsed.value, 'aria-label': 'Grammar tools and workspace' }, [
+        card('Tools', [button('+ Add production',addRow,rows.value.length >= MAX_ROWS), h('p',{class:'cfg-muted'},'Enter adds another row. Λ inserts the null word.')]),
+        card('Workspace', [button('New',()=>{popup.value='new';}),button('Save',saveFile),button('Load',()=>{popup.value='load';}),button('Example',()=>{popup.value='example';}),h('p',{role:'status',class:draft.status.value==='error'?'cfg-warning':'cfg-muted'},draft.status.value==='error'?draft.error.value:draft.status.value==='saving'?'Saving locally…':'✓ Saved locally')]),
+        analysisCard()
+      ]),
+      h('div', { class: 'graph-center cfg-main' }, [
+        h('div',{class:'graph-canvas-header'},[h('strong','Grammar'),h('div',{class:'graph-sidebar-controls'},[button(validated.value.issues.length?'⚠ Check grammar':'✓ Valid',()=>{popup.value='validation';},false,{class:['cfg-button','cfg-validation',validated.value.issues.length?'cfg-warning':'cfg-valid']}),button('Tree',()=>{popup.value='tree';},!selectedDerivation.value,{title:'Preview selected derivation tree'}),button(leftCollapsed.value?'Show tools':'Hide tools',()=>{leftCollapsed.value=!leftCollapsed.value;}),button(rightCollapsed.value?'Show details':'Hide details',()=>{rightCollapsed.value=!rightCollapsed.value;})])]),
         card('Productions', [
           h('div', { class: 'cfg-toolbar' }, [
-            h('span', { class: 'cfg-muted' }, rows.value.length + ' rows · ' + (validated.value.grammar?.productions.length ?? '—') + ' distinct alternatives'),
-            button('Tree', () => { popup.value = 'tree'; }, !selectedDerivation.value, { title: 'Preview selected derivation tree' }),
-            button(validated.value.issues.length ? '⚠ Check grammar' : '✓ Valid', () => { popup.value = 'validation'; }, false,
-              { class: ['cfg-button', 'cfg-validation', validated.value.issues.length ? 'cfg-warning' : 'cfg-valid'] })
+            h('span', { class: 'cfg-muted' }, rows.value.length + ' rows · ' + (validated.value.grammar?.productions.length ?? '—') + ' distinct alternatives')
           ]),
           h('p', { class: 'cfg-muted' }, 'S starts the grammar. Uppercase letters are nonterminals; other letters and digits are terminals. Commas separate alternatives; use Λ for the empty word.'),
           h('div', { class: 'cfg-production-list' }, rows.value.map(productionRow)),
@@ -186,22 +191,14 @@ export const ContextFreeGrammar = defineComponent({
           h('p', { class: 'cfg-muted', role: 'status' }, message.value || 'Enter adds another production row.')
         ])
       ]),
-      h('aside', { class: 'cfg-sidebar', 'aria-label': 'Grammar tools and tests' }, [
-        testCard(),
+      h('aside', { class: 'graph-sidebar graph-right cfg-sidebar', inert: rightCollapsed.value, 'aria-hidden': rightCollapsed.value, 'aria-label': 'Grammar details and tests' }, [
         card('Inferred symbols', [
           h('p', { class: 'cfg-muted' }, 'Terminals (Σ)'),
           h('code', validated.value.terminals.join(', ') || '∅'),
           h('p', { class: 'cfg-muted' }, 'Nonterminals'),
           h('code', validated.value.nonterminals.join(', '))
         ]),
-        analysisCard(),
-        card('Workspace', [
-          button('New',()=>{popup.value='new';}),
-          button('Save',saveFile),
-          button('Load',()=>{popup.value='load';}),
-          button('Example',()=>{popup.value='example';}),
-          h('p',{role:'status',class:draft.status.value==='error'?'cfg-warning':'cfg-muted'},draft.status.value==='error'?draft.error.value:draft.status.value==='saving'?'Saving locally…':'✓ Saved locally')
-        ])
+        testCard()
       ]),
       renderPopup()
     ]);

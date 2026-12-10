@@ -37,3 +37,8 @@ Uses the existing PopupDialog for confirmation and validation. Grammar state
 is independent of FA/TG and saved locally through IndexedDB; JSON Save/Load
 preserves raw production rows including unfinished ones; normal-form transformations, grammar conversion
 are not included in this first release.
+
+The workspace follows the shared three-column layout: tools, workspace and
+grammar analysis on the left, vertical productions in the center, and inferred
+symbols and derivation testing on the right. Sidebars can be collapsed.
+The aⁿbⁿ example uses S → aSb, Λ (n ≥ 0).

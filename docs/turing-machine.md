@@ -32,9 +32,11 @@ symbols are implementation limits, reported as undetermined. A move left
 from cell zero crashes even if its destination is ACCEPT.
 
 Examples: append a unary symbol, even unary length, binary complement,
-mark and return, equal a/b/c blocks, repeated configuration, and left
+mark and return, equal a/b/c blocks, equal a/b/a blocks, repeated configuration, and left
 boundary crash. The equal-block example marks each matched a, b and c and
 uses M as its left boundary marker, excluding the work symbols from input.
+The aⁿbⁿaⁿ example similarly distinguishes the leading and trailing a blocks
+with different markers; both examples include the null word (n ≥ 0).
 
 New, Save, Load and Example use the common workspace controls. The local
 draft is saved through IndexedDB with revision checks. JSON uses the

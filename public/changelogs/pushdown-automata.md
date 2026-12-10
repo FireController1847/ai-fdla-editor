@@ -1,5 +1,10 @@
 # Pushdown Automata
 
+## v0.5.0
+
+- **Execution:** Add manual branching and backtracking for PDA and two-stack PDA alongside automatic membership search, using the same transition kernel.
+- **Examples:** Label aⁿbⁿ explicitly for every variant and add aⁿbⁿaⁿ for two-stack PDA.
+
 ## v0.4.0
 
 - **Examples:** Shared example selection dialog and multiple ready-to-use examples.

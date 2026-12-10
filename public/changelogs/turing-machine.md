@@ -1,5 +1,9 @@
 # Turing Machine
 
+## v0.3.0
+
+- **Examples:** Add aⁿbⁿaⁿ using distinct work markers for all three blocks.
+
 ## v0.2.0
 
 - **Editor:** Construct deterministic Turing Machines with editable read/write/move instructions, shared graph canvas, guided validation and read-only transition tables.

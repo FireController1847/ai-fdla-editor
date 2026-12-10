@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.14.0
+
+- **Examples:** Add EVEN-EVEN over a,b (both counts even, including the null word).
+
 ## v0.13.0
 
 - **Examples:** Shared example selection dialog and multiple ready-to-use examples.

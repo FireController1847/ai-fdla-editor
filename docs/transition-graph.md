@@ -42,3 +42,6 @@ Null edges contribute no symbols; a null-only TG is supported. Enter new
 letters or digits directly in the transition label field, without declaring
 an alphabet first. Deleting a symbol's last occurrence removes it from the
 inferred alphabet.
+
+The EVEN-EVEN example accepts words over {a,b} with both symbol counts even,
+regardless of order, including Λ. The four states track the two parities.

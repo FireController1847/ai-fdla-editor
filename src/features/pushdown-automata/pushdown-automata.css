@@ -1,2 +1,5 @@
 .pda-variants { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
 .pda-stack-view, .pda-branch-input { display: grid; gap: 5px; min-width: 0; }
+
+.pda-choices { display:grid; gap:6px; min-width:0; border-top:1px solid var(--colorNeutralStroke2, GrayText); padding-top:8px; }
+.pda-choice { text-align:left; white-space:normal; overflow-wrap:anywhere; }
