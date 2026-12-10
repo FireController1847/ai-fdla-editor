@@ -65,8 +65,8 @@ or digits, as well as 512-character test inputs. These are UI limits, not
 theoretical restrictions. The alphabet rejects null transitions; Λ or ʌ
 alone in the test input denotes the empty word.
 
-State remains in memory across tab switches. Persistence, graph
-export, undo/redo and model conversion are outside this first release.
+State is retained across tab switches and browser reloads via IndexedDB.
+Save/Load exchange JSON; undo/redo and model conversion remain future work.
 
 ## Quick editing and validation
 
@@ -78,3 +78,5 @@ header's Check graph button lists structural issues and Locate centers a
 selected component. The button is also available when maximized. Detailed
 properties remain available by right-click or double-click. A rejected test
 word is not itself a structural defect.
+
+See [graph JSON and local drafts](graph-document.md) for file format and autosave behavior.

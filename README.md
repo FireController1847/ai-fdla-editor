@@ -90,7 +90,7 @@ GitHub Actions verifies the build automatically on every push. To publish a new 
 
 ## Workspace data
 
-The shared local IndexedDB storage layer is ready for future saved editor content. The current editors do not yet persist their work through it; theme and navigation preferences remain in browser local storage. See [workspace data](docs/workspace-data.md) for the storage API and recovery conventions.
+The FA and TG editors autosave their current graphs through the shared local IndexedDB storage layer, and support versioned JSON Save/Load. Other editors remain in memory; theme and navigation preferences remain in browser local storage. See [workspace data](docs/workspace-data.md) for the storage API and recovery conventions.
 
 ## Project shape
 

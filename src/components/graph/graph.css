@@ -249,3 +249,8 @@ body:has(.graph-maximized-dialog[open]) { overflow: hidden; }
 .graph-sidebar .graph-card { overflow-wrap: anywhere; }
 .graph-sidebar-controls .graph-button[aria-controls] { min-width: 94px; }
 .graph-workspace .graph-card:has(> .graph-missing-list) { border-color: var(--colorPaletteRedForeground1, #c42b1c); }
+
+.graph-loading { padding: 24px; color: var(--colorNeutralForeground2, GrayText); font-size: 14px; }
+.graph-save-status { min-height: 18px; overflow-wrap: anywhere; }
+.graph-save-indicator { min-width: 76px; font-size: 12px; }
+.graph-file-input { max-width: 100%; }

@@ -14,8 +14,7 @@ operations. TG supplies nondeterministic connection, validation and
 configuration-search tracing. Both use PopupDialog for editing and
 useDialog for native modal lifecycle. Each canvas has unique SVG and
 dialog identifiers, allowing both applications to remain mounted at once.
-Graphs remain independent in-memory workspaces; no persistent writes or
-data-schema migration is introduced.
+Graphs remain independent workspaces, with shared draft persistence and no database schema migration.
 
 Quick selection editing and full properties dialogs share transactional label
 replacement. The shared `graphDiagnostics` function drives FA/TG validation,
@@ -24,3 +23,7 @@ FA reports missing/duplicate outgoing symbols; TG permits absent transitions,
 null labels, and nondeterminism. Locate selects and centers a problematic
 component without modifying graph coordinates. Sidebar collapse animates only
 layout and appearance, never state coordinates or edge geometry.
+
+Graph file encoding and decoding live in graph-document.ts; graph-draft.ts
+owns revision-checked IndexedDB hydration and autosave. Both are shared by
+FA and TG. See [Graph JSON and local drafts](graph-document.md).

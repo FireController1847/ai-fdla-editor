@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.11.0
+
+- **Workspace:** Export and import versioned FA JSON documents, and automatically restore and save the active draft through the shared IndexedDB workspace API. Added revision conflict handling and local save status.
+
 ## v0.10.0
 
 - **Editor:** Added inline selection editing, highlighted incomplete states and invalid edges, and a guided validation dialog with locate actions.

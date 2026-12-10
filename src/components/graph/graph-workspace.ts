@@ -1,8 +1,10 @@
-import { computed, defineComponent, h, ref, watch, type VNode } from 'vue';
+import { computed, defineComponent, h, ref, shallowRef, watch, type VNode } from 'vue';
 import { PopupDialog } from '../popup-dialog.ts';
 import { GraphCanvas, type ContextAction, type Selection, type Tool } from './graph-canvas.ts';
 import { GRID, WIDTH, HEIGHT, addState, displayLabel, emptyGraph, freePosition, graphDiagnostics, parseAlphabet, removeEdge, removeState, replaceLabel,
   snap, toggleStart, type GraphMachine, type GraphRules, type Point, type Transition, type GraphDiagnostic } from './model.ts';
+import { downloadGraph, readGraphFile, type GraphDocument } from './graph-document.ts';
+import { useGraphDraft } from './graph-draft.ts';
 import './graph.css';
 
 export interface DeterministicOperations {
@@ -37,8 +39,11 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
       const step = ref(0);
       const leftCollapsed = ref(false);
       const rightCollapsed = ref(false);
-      const popup = ref<'properties' | 'table' | 'alphabet' | 'reset' | 'validation' | null>(null);
-      const replaceWithExample = ref(false);
+      const popup = ref<'properties' | 'table' | 'alphabet' | 'reset' | 'validation' | 'load' | null>(null);
+      const pendingGraph = shallowRef<GraphDocument | null>(null);
+      const fileName = ref('');
+      const readingFile = ref(false);
+      let fileRequest = 0;
       const nameDraft = ref('');
       const edgeLabelDraft = ref('');
       let popupTrigger: HTMLElement | SVGElement | null = null;
@@ -114,7 +119,15 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         if (position) place(position);
         else message.value = 'No open grid position.';
       }
-      function closePopup(): void { popup.value = null; dialogError.value = ''; popupTrigger = null; }
+      function closePopup(): void {
+        fileRequest++;
+        readingFile.value = false;
+        pendingGraph.value = null;
+        fileName.value = '';
+        popup.value = null;
+        dialogError.value = '';
+        popupTrigger = null;
+      }
       function openProperties(target: NonNullable<Selection>, origin?: Element | null): void {
         popupTrigger = origin instanceof HTMLElement || origin instanceof SVGElement ? origin : null;
         chooseTool('select');
@@ -142,18 +155,52 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
           closePopup();
         } catch (error) { dialogError.value = error instanceof Error ? error.message : String(error); }
       }
-      function replaceMachine(example: boolean): void {
-        machine.value = example ? rules.example() : emptyGraph();
-        alphabetDraft.value = machine.value.alphabet.join(' ');
-        label.value = machine.value.alphabet[0];
+      function installMachine(next: GraphMachine): void {
+        machine.value = next;
+        alphabetDraft.value = next.alphabet.join(' ');
+        label.value = next.alphabet[0];
         selection.value = null;
+        focusRequest.value = null;
+        step.value = 0;
         chooseTool('select');
+      }
+      const draft = useGraphDraft(machine, rules.kind, installMachine);
+      function replaceMachine(next: GraphMachine): void {
+        installMachine(next);
         closePopup();
       }
-      function requestReset(example: boolean): void {
-        if (!machine.value.states.length) { replaceMachine(example); return; }
-        replaceWithExample.value = example;
+      function requestExample(): void {
+        dialogError.value = '';
         popup.value = 'reset';
+      }
+      function requestLoad(): void {
+        closePopup();
+        popup.value = 'load';
+      }
+      async function chooseFile(event: Event): Promise<void> {
+        const file = (event.target as HTMLInputElement).files?.[0];
+        const request = ++fileRequest;
+        pendingGraph.value = null;
+        fileName.value = file?.name ?? '';
+        dialogError.value = '';
+        readingFile.value = !!file;
+        if (!file) return;
+        try {
+          const document = await readGraphFile(file, rules.kind);
+          if (request === fileRequest && popup.value === 'load') pendingGraph.value = document;
+        } catch (error) {
+          if (request === fileRequest) dialogError.value = error instanceof Error ? error.message : String(error);
+        } finally {
+          if (request === fileRequest) readingFile.value = false;
+        }
+      }
+      function saveFile(): void {
+        try {
+          downloadGraph(machine.value, rules.kind);
+          message.value = 'JSON export requested.';
+        } catch (error) {
+          message.value = error instanceof Error ? error.message : String(error);
+        }
       }
       function deleteSelection(): void {
         const selected = selection.value;
@@ -347,7 +394,7 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         const current = popup.value;
         if (!current) return null;
         const title = current === 'properties' ? (selectedState.value ? 'State · ' + selectedState.value.name : 'Transition properties')
-          : current === 'table' ? 'Transition table' : current === 'alphabet' ? 'Alphabet (Σ)' : current === 'validation' ? 'Graph validation' : 'Replace current graph?';
+          : current === 'table' ? 'Transition table' : current === 'alphabet' ? 'Alphabet (Σ)' : current === 'validation' ? 'Graph validation' : current === 'load' ? 'Load graph' : 'Load example?';
         return h(PopupDialog, { title, headingId: prefix + '-dialog', width: current === 'table' ? 760 : 420, returnFocus: popupTrigger, onClose: closePopup }, {
           default: () => h('div', { class: 'graph-dialog-body' }, [
             ...(current === 'properties' ? properties() : current === 'table' ? [table()] : current === 'validation' ? validationDetails() : current === 'alphabet' ? [
@@ -356,9 +403,23 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
                 onInput: (e: Event) => { alphabetDraft.value = (e.target as HTMLInputElement).value; },
                 onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') applyAlphabet(); } }),
               button('Apply', applyAlphabet)
+            ] : current === 'load' ? [
+              h('p', 'Choose a JSON file for this editor. Loading replaces the current graph and its local draft.'),
+              h('label', { for: prefix + '-file' }, 'Graph JSON'),
+              h('input', { id: prefix + '-file', type: 'file', accept: '.json,application/json', class: 'graph-input graph-file-input',
+                onChange: (event: Event) => { void chooseFile(event); } }),
+              readingFile.value ? h('p', { role: 'status', class: 'graph-muted' }, 'Reading file…') : null,
+              pendingGraph.value ? h('p', { class: 'graph-valid', role: 'status' }, fileName.value + ' · ' + pendingGraph.value.graph.states.length + ' states · ' + pendingGraph.value.graph.transitions.length + ' transitions') : null,
+              h('div', { class: 'graph-inline graph-wrap' }, [
+                button('Cancel', closePopup),
+                button('Load and replace', () => { if (pendingGraph.value) replaceMachine(pendingGraph.value.graph); }, !pendingGraph.value || readingFile.value)
+              ]),
+              h('hr', { class: 'graph-context-divider' }),
+              h('p', { class: 'graph-muted' }, 'Or replace the current draft with an empty graph.'),
+              button('Start blank', () => replaceMachine(emptyGraph()), readingFile.value)
             ] : [
-              h('p', 'This replaces the current in-memory graph.'),
-              h('div', { class: 'graph-inline' }, [button('Cancel', closePopup), button('Replace', () => replaceMachine(replaceWithExample.value), false, { class: 'graph-button graph-danger' })])
+              h('p', 'This replaces the current graph and its locally saved draft with the example. Export your current graph first to keep a separate copy.'),
+              h('div', { class: 'graph-inline' }, [button('Cancel', closePopup), button('Replace', () => replaceMachine(rules.example()), false, { class: 'graph-button graph-danger' })])
             ]),
             dialogError.value ? h('p', { class: 'graph-warning', role: 'alert' }, dialogError.value) : null
           ])
@@ -382,7 +443,7 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
           h('p', { class: 'graph-muted graph-next-label' }, hasPath && step.value < trace.symbols.length ? 'Next: ' + displayLabel(trace.symbols[step.value]) : '—')
         ]);
       }
-      return () => h('div', { class: ['graph-workspace', leftCollapsed.value && 'graph-left-collapsed', rightCollapsed.value && 'graph-right-collapsed'] }, [
+      return () => !draft.ready.value ? h('div', { class: 'graph-loading', role: 'status' }, 'Restoring local graph…') : h('div', { class: ['graph-workspace', leftCollapsed.value && 'graph-left-collapsed', rightCollapsed.value && 'graph-right-collapsed'] }, [
         h('aside', { id: prefix + '-tools', class: 'graph-sidebar graph-left', inert: leftCollapsed.value, 'aria-hidden': leftCollapsed.value, 'aria-label': 'Graph tools' }, [
           card('Tools', [
             ...tools.map(item => button(item.icon + '  ' + item.label, () => chooseTool(item.id), false,
@@ -390,12 +451,15 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
             button('Place automatically', placeAutomatically)
           ]),
           card('Workspace', [
-            button('New', () => requestReset(false)),
-            button('Load example', () => requestReset(true)),
-            ...(deterministic ? [button('Complete with black hole', () => {
-              message.value = deterministic.completeWithSink(machine.value) ? 'All transitions are defined.' : 'No room for another state.';
-            }, !machine.value.states.length || !validation.value.length)] : [])
+            button('Save', saveFile, false, { title: 'Export graph as JSON' }),
+            button('Load', requestLoad, false, { title: 'Import graph JSON or start blank' }),
+            button('Example', requestExample, false, { title: 'Replace with example graph' }),
+            h('p', { role: 'status', class: ['graph-save-status', draft.status.value === 'error' ? 'graph-warning' : 'graph-muted'] },
+              draft.status.value === 'error' ? draft.error.value : draft.status.value === 'saving' ? 'Saving locally…' : '✓ Saved locally')
           ]),
+          ...(deterministic ? [card('Actions', [button('Complete with black hole', () => {
+            message.value = deterministic.completeWithSink(machine.value) ? 'All transitions are defined.' : 'No room for another state.';
+          }, !machine.value.states.length || !validation.value.length)])] : []),
             ...(tool.value === 'connect' ? [card('Transition options', [
               h('label', { for: prefix + '-label' }, isFA ? 'Symbol' : 'Label (Λ allowed)'),
               isFA ? h('select', { id: prefix + '-label', class: 'graph-input', value: label.value,
@@ -411,6 +475,7 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
           h('div', { class: 'graph-canvas-header' }, [
             h('div', { class: 'graph-header-info' }, [
               h('strong', 'Graph'),
+              h('span', { class: ['graph-save-indicator', draft.status.value === 'error' ? 'graph-warning' : 'graph-muted'], title: draft.error.value || 'Local draft autosave', role: 'status' }, draft.status.value === 'error' ? '⚠ Not saving' : draft.status.value === 'saving' ? 'Saving…' : '✓ Saved'),
               h('span', { class: 'graph-muted' }, machine.value.states.length + ' states · ' + machine.value.transitions.length + ' transitions')
             ]),
             h('div', { class: 'graph-sidebar-controls' }, [

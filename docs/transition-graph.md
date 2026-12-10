@@ -25,7 +25,7 @@ Practical limits: 64 states, 16 alphabet symbols (letters/digits), 64
 symbols per transition label, 512 characters per test word, a 1440 × 960
 logical grid with 24-unit snapping. These are interface limits rather
 than mathematical restrictions. No generalized regex-labeled edges,
-model conversion, persistent graph storage, or undo/redo in this pass.
+model conversion or undo/redo in this pass. Graph drafts are saved locally.
 
 ## Quick editing and validation
 
@@ -34,3 +34,5 @@ Press Enter or leave the field to apply; invalid edits preserve the old label.
 Check graph reports structural issues and Locate centers the affected item.
 Missing transitions, multiple start states, null transitions and nondeterminism
 are valid TG behavior and are not highlighted as errors.
+
+See [graph JSON and local drafts](graph-document.md) for file format and autosave behavior.

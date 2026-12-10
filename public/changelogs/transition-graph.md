@@ -1,5 +1,9 @@
 # Transition Graph
 
+## v0.4.0
+
+- **Workspace:** Export and import versioned TG JSON documents, including null and string labels, and automatically restore and save the active draft through the shared IndexedDB workspace API.
+
 ## v0.3.0
 
 - **Editor:** Added inline word-label editing, graph validation feedback, and guided issue location.
