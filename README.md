@@ -45,7 +45,7 @@ FDLA Editor is a lightweight learning project built around the ideas taught in f
 
 Rather than treating every model as the same kind of editor, each application has its own workspace and independent version. The tabs follow the progression from regular languages through context-free languages to general computation.
 
-The Regular Expression, Finite Automata, Transition Graph, Context-Free Grammar and Pushdown Automata applications are available as initial working editors. The other two applications currently have their own starter workspaces. The table below describes the current editors and what the remaining applications are intended to support as development progresses.
+The Regular Expression, Finite Automata, Transition Graph, Context-Free Grammar, Pushdown Automata and Post Machine applications are available as initial working editors. Turing Machine remains a starter workspace. The table below describes the current editors and what the remaining applications are intended to support as development progresses.
 
 | Application | What it is for |
 | --- | --- |
@@ -54,7 +54,7 @@ The Regular Expression, Finite Automata, Transition Graph, Context-Free Grammar 
 | **Transition Graph** | Visually construct nondeterministic transition graphs with multiple start states, word-labeled and null transitions, and test input membership with accepting-path traces. |
 | **Context-Free Grammar** | Edit vertical production rules, infer symbols, test word membership and select leftmost derivations with parse-tree previews. |
 | **Pushdown Automata** | Construct instruction-based PDA, DPDA and two-stack PDA graphs, test words and inspect tape/stack traces. |
-| **Post Machine** | Explore computation through queue-based READ and ADD operations. |
+| **Post Machine** | Construct deterministic queue-based READ and ADD graphs and inspect the store trace. |
 | **Turing Machine** | Explore tape-based computation, state transitions, and the limits of what machines can decide. |
 
 The header displays the active application's name and version beside the FDLA Editor title. The site remembers the most recently selected application tab in local browser storage when available. The header's Theme button opens a settings dialog with Follow system and explicit light/dark options. System follows the operating system automatically; explicit choices are saved locally and restored when you return. The interface uses Fluent 2 Web Components and a shared visual language so the applications feel related while leaving room for their different interaction models.

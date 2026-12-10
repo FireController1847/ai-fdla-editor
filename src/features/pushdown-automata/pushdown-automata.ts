@@ -2,6 +2,7 @@ import { computed, defineComponent, h, ref, watch, type VNode } from 'vue';
 import type { NodeShape } from '../../components/graph/node-shape.ts';
 import { GraphCanvas, type ContextAction, type Selection, type Tool } from '../../components/graph/graph-canvas.ts';
 import { freePosition, removeEdge, snap, type GraphDiagnostic, type Point, type State } from '../../components/graph/model.ts';
+import { tapeStrip } from '../../components/machines/tape-strip.ts';
 import { PopupDialog } from '../../components/popup-dialog.ts';
 import { BLANK, OPERATIONS, branching, connect, deleteNode, diagnostics, emptyPda, examplePda, halt, place, simulate, stackAlphabet, sync,
   type Mode, type Operation, type PdaMachine, type PdaState } from './model.ts';
@@ -165,25 +166,18 @@ export const PushdownAutomata = defineComponent({
       ];
       return [h('p', { class: 'graph-muted' }, 'Select a state or transition.')];
     }
-    function strip(symbols: readonly string[], active: number, description: string) {
-      return h('div', { class: 'pda-tape', role: 'group', 'aria-label': description, tabindex: 0 }, [
-        h('div', { class: 'pda-tape-strip' }, symbols.map((symbol, index) =>
-          h('span', { key: index, class: ['pda-cell', index === active && 'pda-cell-active'],
-            title: index === active ? 'Current cell' : undefined }, symbol)))
-      ]);
-    }
     function tape() {
       const input = Array.from(['Λ', 'ʌ', BLANK].includes(word.value) ? '' : word.value);
       const offset = current.value?.offset ?? 0;
       const begin = Math.max(0, offset - 3), end = Math.min(input.length + 1, offset + 5);
       const symbols = Array.from({ length: Math.max(1, end - begin) }, (_, i) => input[begin + i] ?? BLANK);
-      return strip(symbols, offset - begin, 'Input tape');
+      return tapeStrip(symbols, offset - begin, 'Input tape');
     }
     function stackView(index: 0 | 1) {
       const contents = current.value?.stacks[index] ?? [];
       return h('div', { class: 'pda-stack-view' }, [
         h('span', { class: 'graph-muted' }, 'Stack ' + (index + 1) + ' · top first'),
-        strip(contents.length ? contents : [BLANK], 0, 'Stack ' + (index + 1) + ', top first')
+        tapeStrip(contents.length ? contents : [BLANK], 0, 'Stack ' + (index + 1) + ', top first')
       ]);
     }
     function testCard() {

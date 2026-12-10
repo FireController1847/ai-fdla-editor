@@ -1,0 +1,5 @@
+.post-queue, .post-branch-input { display: grid; gap: 5px; min-width: 0; }
+.post-queue-ends { display: flex; justify-content: space-between; color: var(--colorNeutralForeground2, GrayText); font-size: 11px; }
+.post-symbols { font-size: 12px; }
+.post-symbols summary { cursor: pointer; }
+.post-symbols label { margin-top: 4px; }

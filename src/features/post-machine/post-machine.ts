@@ -1,3 +1,258 @@
-import { createEmptyWorkspace } from '../../components/empty-workspace.ts';
+import { computed, defineComponent, h, ref, watch, type VNode } from 'vue';
+import type { NodeShape } from '../../components/graph/node-shape.ts';
+import { GraphCanvas, type ContextAction, type Selection, type Tool } from '../../components/graph/graph-canvas.ts';
+import { freePosition, removeEdge, snap, type GraphDiagnostic, type Point, type State } from '../../components/graph/model.ts';
+import { PopupDialog } from '../../components/popup-dialog.ts';
+import { BLANK, OPERATIONS, branching, connect, deleteNode, diagnostics, emptyPost, examplePost, halt, place, simulate, storeAlphabet, sync,
+  type Operation, type PostMachineModel, type PostState } from './model.ts';
+import { tapeStrip } from '../../components/machines/tape-strip.ts';
+import '../../components/graph/graph.css';
+import './post-machine.css';
 
-export const PostMachine = createEmptyWorkspace('PostMachine');
+export const PostMachine = defineComponent({
+  name: 'PostMachine',
+  setup() {
+    const machine = ref(examplePost());
+    const excluded = ref<string[]>([]);
+    const tool = ref<Tool>('select');
+    const operation = ref<Operation>('READ');
+    const selected = ref<Selection>(null);
+    const source = ref<number | null>(null);
+    const branchLabel = ref('a');
+    const message = ref('');
+    const word = ref('aaaa');
+    const step = ref(0);
+    const focus = ref<Point | null>(null);
+    const leftCollapsed = ref(false), rightCollapsed = ref(false);
+    const popup = ref<'properties' | 'validation' | 'table' | 'trace' | 'new' | 'example' | null>(null);
+    const issues = computed(() => diagnostics(machine.value));
+    const result = computed(() => simulate(machine.value, word.value, excluded.value));
+    const current = computed(() => result.value.path[step.value]);
+    watch(result, () => { step.value = 0; });
+    const selectedState = computed(() => {
+      const s = selected.value;
+      return s?.kind === 'state' ? machine.value.states.find(n => n.id === s.id) : undefined;
+    });
+    const selectedEdge = computed(() => {
+      const s = selected.value;
+      return s?.kind === 'edge' ? machine.value.transitions.filter(t => t.from === s.from && t.to === s.to) : [];
+    });
+    const sourceState = computed(() => machine.value.states.find(s => s.id === source.value));
+    const nameFor = (id: number) => {
+      const node = machine.value.states.find(s => s.id === id);
+      return node ? (node.operation === 'START' || halt(node.operation) ? node.operation : node.name + ' ' + node.operation + (node.operation === 'ADD' ? ' ' + node.symbol : '')) : '—';
+    };
+    const button = (label: string, action: () => void, disabled = false, extra: Record<string, unknown> = {}) =>
+      h('button', { class: 'graph-button', type: 'button', disabled, onClick: action, ...extra }, label);
+    const card = (title: string, children: (VNode | null)[]) => h('section', { class: 'graph-card' }, [h('h3', title), ...children]);
+    function choose(value: Tool) { tool.value = value; source.value = null; message.value = ''; }
+    function install(next: PostMachineModel) { machine.value = next; excluded.value = []; selected.value = null; focus.value = null; choose('select'); step.value = 0; }
+    function add(point: Point) {
+      const state = place(machine.value, point, operation.value);
+      if (!state) { message.value = 'Choose an open position; only one START and up to 64 states are allowed.'; return; }
+      selected.value = { kind: 'state', id: state.id };
+      message.value = '';
+    }
+    function onState(id: number) {
+      if (tool.value !== 'connect') { selected.value = { kind: 'state', id }; rightCollapsed.value = false; return; }
+      if (source.value === null) {
+        const state = machine.value.states.find(s => s.id === id);
+        if (!state || halt(state.operation)) { message.value = 'Halt states have no exits.'; return; }
+        source.value = id;
+        selected.value = { kind: 'state', id };
+        return;
+      }
+      const from = source.value;
+      message.value = connect(machine.value, from, id, branchLabel.value);
+      if (!message.value) { selected.value = { kind: 'edge', from, to: id }; source.value = null; rightCollapsed.value = false; }
+    }
+    function onEdge(from: number, to: number) { choose('select'); selected.value = { kind: 'edge', from, to }; rightCollapsed.value = false; }
+    function onBackground(point: Point) {
+      if (tool.value === 'state') add(point);
+      else { selected.value = null; source.value = null; message.value = ''; }
+    }
+    function move(id: number, point: Point) {
+      const state = machine.value.states.find(s => s.id === id), position = snap(point);
+      if (state && freePosition(machine.value, position, id)) Object.assign(state, position);
+    }
+    function removeSelection() {
+      const s = selected.value;
+      if (s?.kind === 'state') deleteNode(machine.value, s.id);
+      else if (s?.kind === 'edge') { removeEdge(machine.value, s.from, s.to); sync(machine.value); }
+      selected.value = null; source.value = null;
+      if (popup.value === 'properties') popup.value = null;
+    }
+    function onContext(action: ContextAction) {
+      choose('select');
+      if (action.kind === 'add') add(action.point);
+      else if (action.kind === 'delete') { selected.value = action.target; removeSelection(); }
+      else if (action.kind === 'remove-symbol') {
+        removeEdge(machine.value, action.from, action.to, action.symbol); sync(machine.value);
+        if (!machine.value.transitions.some(t => t.from === action.from && t.to === action.to)) selected.value = null;
+      }
+    }
+    function showProperties(target: NonNullable<Selection>) { choose('select'); selected.value = target; popup.value = 'properties'; }
+    function setOperation(state: PostState, value: Operation) {
+      if (value === 'START' && machine.value.states.some(s => s.id !== state.id && s.operation === 'START')) { message.value = 'Only one START is allowed.'; return; }
+      state.operation = value; sync(machine.value);
+      message.value = '';
+    }
+    function label(state: State) { return machine.value.states.find(s => s.id === state.id)?.operation ?? state.name; }
+    function shape(state: State): NodeShape {
+      const op = machine.value.states.find(s => s.id === state.id)?.operation;
+      return op === 'ADD' ? 'rectangle' : op === 'READ' ? 'diamond' : 'oval';
+    }
+    function subtitle(state: State) {
+      const node = machine.value.states.find(s => s.id === state.id);
+      if (!node || node.operation === 'START' || halt(node.operation)) return '';
+      if (node.operation === 'ADD') return node.symbol;
+      return node.name;
+    }
+    function locate(issue: GraphDiagnostic) {
+      const target = issue.target;
+      if (!target) return;
+      choose('select'); selected.value = target; rightCollapsed.value = false;
+      const a = machine.value.states.find(s => s.id === (target.kind === 'state' ? target.id : target.from));
+      const b = target.kind === 'edge' ? machine.value.states.find(s => s.id === target.to) : a;
+      if (a && b) focus.value = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      popup.value = null;
+    }
+    function selectOperation(value: Operation, change: (value: Operation) => void, aria: string) {
+      return h('select', { class: 'graph-input', value, 'aria-label': aria, onChange: (e: Event) => change((e.target as HTMLSelectElement).value as Operation) },
+        OPERATIONS.map(op => h('option', { key: op, value: op }, op)));
+    }
+    function properties(): (VNode | null)[] {
+      const state = selectedState.value;
+      if (state) return [
+        h('p', { class: 'graph-muted' }, nameFor(state.id)),
+        h('label', 'Operation'),
+        selectOperation(state.operation, op => setOperation(state, op), 'State operation'),
+        state.operation === 'ADD' ? h('label', 'Store character') : null,
+        state.operation === 'ADD' ? h('input', { class: 'graph-input', value: state.symbol, maxlength: 2, spellcheck: false, 'aria-label': 'Append character',
+          onInput: (e: Event) => { state.symbol = (e.target as HTMLInputElement).value; sync(machine.value); } }) : null,
+        button('Delete state', removeSelection, false, { class: 'graph-button graph-danger' })
+      ];
+      const edge = selected.value;
+      if (edge?.kind === 'edge') return [
+        h('p', { class: 'graph-muted' }, nameFor(edge.from) + ' → ' + nameFor(edge.to)),
+        ...selectedEdge.value.map(t => h('div', { class: 'graph-inline', key: t.symbol }, [
+          branching(machine.value.states.find(s => s.id === t.from)?.operation ?? 'START') ?
+            h('input', { class: 'graph-input', value: t.symbol, maxlength: 2, 'aria-label': 'Branch label',
+              onChange: (event: Event) => {
+                const input = event.target as HTMLInputElement;
+                const old = machine.value.transitions;
+                machine.value.transitions = old.filter(item => item !== t);
+                const error = connect(machine.value, t.from, t.to, input.value);
+                if (error) { machine.value.transitions = old; sync(machine.value); input.value = t.symbol; }
+                message.value = error;
+              }, onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); } })
+            : h('span', { class: 'graph-grow' }, t.symbol || 'Unconditional'),
+          button('×', () => { removeEdge(machine.value, t.from, t.to, t.symbol); sync(machine.value); if (!selectedEdge.value.length) { selected.value = null; if (popup.value === 'properties') popup.value = null; } }, false, { title: 'Remove branch', 'aria-label': 'Remove branch' })
+        ])),
+        button('Delete connection', removeSelection, false, { class: 'graph-button graph-danger' })
+      ];
+      return [h('p', { class: 'graph-muted' }, 'Select a state or transition.')];
+    }
+    function queueView() {
+      const contents = current.value?.store ?? Array.from(['Λ', 'ʌ', BLANK].includes(word.value) ? '' : word.value);
+      return h('div', { class: 'post-queue' }, [
+        h('p', { class: 'graph-muted' }, 'Store · ' + contents.length + ' symbols'),
+        tapeStrip(contents.length ? contents : [BLANK], 0, 'Store, front at left'),
+        h('div', { class: 'post-queue-ends' }, [h('span', '← READ'), h('span', 'ADD →')])
+      ]);
+    }
+    function alphabetControls() {
+      const symbols = machine.value.alphabet;
+      return [
+        h('p', { class: 'graph-muted' }, 'Input alphabet: ' + (symbols.filter(s => !excluded.value.includes(s)).join(', ') || '∅')),
+        h('p', { class: 'graph-muted' }, 'Store alphabet: ' + (storeAlphabet(machine.value).join(', ') || '∅')),
+        h('p', { class: 'graph-muted' }, 'Δ denotes an empty store. Mark auxiliary symbols as store-only if needed.'),
+        ...(symbols.length ? [h('details', { class: 'post-symbols' }, [
+          h('summary', 'Store-only symbols'),
+          ...symbols.map(symbol => h('label', { key: symbol, class: 'graph-inline' }, [
+            h('input', { type: 'checkbox', checked: excluded.value.includes(symbol), onChange: (e: Event) => {
+              excluded.value = (e.target as HTMLInputElement).checked
+                ? [...excluded.value, symbol] : excluded.value.filter(s => s !== symbol);
+            } }), symbol
+          ]))
+        ])] : [])
+      ];
+    }
+    function testCard() {
+      const tested = result.value, path = tested.path;
+      return card('Test word', [
+        h('input', { class: 'graph-input', value: word.value, maxlength: 256, placeholder: 'Λ', 'aria-label': 'Test word',
+          onInput: (e: Event) => { word.value = (e.target as HTMLInputElement).value; } }),
+        h('p', { role: 'status', class: ['graph-test-status', tested.status === 'accepted' ? 'graph-valid' : tested.status === 'unknown' || tested.status === 'loop' ? 'graph-muted' : 'graph-warning'] }, tested.message),
+        h('p', { class: 'graph-muted' }, path.length ? 'Step ' + step.value + ' / ' + (path.length - 1) + ' · ' + nameFor(current.value?.state ?? -1) : 'No trace available'),
+        h('div', { class: 'graph-trace-controls' }, [
+          button('↺', () => { step.value = 0; }, step.value === 0, { title: 'Reset trace' }),
+          button('←', () => { step.value--; }, step.value === 0, { title: 'Previous step' }),
+          button('→', () => { step.value++; }, !path.length || step.value >= path.length - 1, { title: 'Next step' })
+        ]),
+        h('p', { class: 'graph-muted' }, current.value?.action ?? 'Initial store'),
+        queueView(),
+        button('Trace table', () => { popup.value = 'trace'; }, !path.length)
+      ]);
+    }
+    function table(trace = false) {
+      const headings = trace ? ['Step', 'State', 'Action', 'Store (front first)'] : ['Source', 'Branch', 'Destination'];
+      const rows = trace ? result.value.path.map((c, i) => [String(i), nameFor(c.state), c.action, c.store.join('') || BLANK])
+        : machine.value.transitions.map(t => [nameFor(t.from), t.symbol || '—', nameFor(t.to)]);
+      return h('div', { class: 'graph-table-scroll' }, [h('table', { class: 'graph-table' }, [
+        h('thead', [h('tr', headings.map(s => h('th', { scope: 'col' }, s)))]),
+        h('tbody', rows.map((row, i) => h('tr', { key: i }, row.map(s => h('td', s)))))
+      ])]);
+    }
+    function dialog() {
+      const p = popup.value;
+      if (!p) return null;
+      const title = { properties: 'Instruction properties', validation: 'Graph validation', table: 'Transition table', trace: 'Trace table', new: 'Create new Post Machine?', example: 'Load example?' }[p];
+      return h(PopupDialog, { title, headingId: 'post-dialog', width: p === 'table' || p === 'trace' ? 900 : 440, onClose: () => { popup.value = null; } }, {
+        default: () => h('div', { class: 'graph-dialog-body' }, p === 'properties' ? [...properties(), message.value ? h('p', { class: 'graph-warning' }, message.value) : null] : p === 'table' || p === 'trace' ? [table(p === 'trace')] : p === 'validation' ?
+          (issues.value.length ? issues.value.map((issue, i) => h('div', { class: 'graph-issue-row', key: i }, [h('span', issue.message), issue.target ? button('Locate', () => locate(issue)) : null])) : [h('p', { class: 'graph-valid' }, 'All structural checks pass.')]) :
+          [h('p', 'Replace the current in-memory machine?'), h('div', { class: 'graph-inline' }, [button('Cancel', () => { popup.value = null; }), button('Replace', () => { install(p === 'new' ? emptyPost() : examplePost()); popup.value = null; })])])
+      });
+    }
+
+    return () => h('div', { class: 'post-app' }, [
+      h('div', { class: ['graph-workspace', leftCollapsed.value && 'graph-left-collapsed', rightCollapsed.value && 'graph-right-collapsed'] }, [
+        h('aside', { class: 'graph-sidebar graph-left', inert: leftCollapsed.value, 'aria-hidden': leftCollapsed.value }, [
+          card('Tools', [
+            button('↖ Select / move', () => choose('select'), false, { class: ['graph-button', tool.value === 'select' && 'graph-tool-active'] }),
+            button('○ Add instruction', () => choose('state'), false, { class: ['graph-button', tool.value === 'state' && 'graph-tool-active'] }),
+            selectOperation(operation.value, value => { operation.value = value; choose('state'); }, 'Instruction to place'),
+            button('→ Connect', () => choose('connect'), false, { class: ['graph-button', tool.value === 'connect' && 'graph-tool-active'] }),
+            tool.value === 'connect' ? h('p', { class: 'graph-muted' }, source.value === null ? 'Select source.' : 'Select destination.') : null,
+            tool.value === 'connect' && sourceState.value && branching(sourceState.value.operation) ? h('div', { class: 'post-branch-input' }, [
+              h('label', 'Branch symbol (Δ = blank)'),
+              h('input', { class: 'graph-input', value: branchLabel.value, maxlength: 2, 'aria-label': 'Branch symbol', onInput: (e: Event) => { branchLabel.value = (e.target as HTMLInputElement).value; } }),
+              button('Δ Blank', () => { branchLabel.value = BLANK; })
+            ]) : null
+          ]),
+          card('Workspace', [button('New', () => { popup.value = 'new'; }), button('Example', () => { popup.value = 'example'; })])
+        ]),
+        h('div', { class: 'graph-center' }, [
+          h('div', { class: 'graph-canvas-header' }, [
+            h('strong', 'Graph'),
+            h('div', { class: 'graph-sidebar-controls' }, [
+              button(issues.value.length ? '⚠ Check graph' : '✓ Valid', () => { popup.value = 'validation'; }, false, { class: ['graph-button', issues.value.length ? 'graph-warning' : 'graph-valid'] }),
+              button('Table', () => { popup.value = 'table'; }),
+              button(leftCollapsed.value ? 'Show tools' : 'Hide tools', () => { leftCollapsed.value = !leftCollapsed.value; }),
+              button(rightCollapsed.value ? 'Show details' : 'Hide details', () => { rightCollapsed.value = !rightCollapsed.value; })
+            ])
+          ]),
+          h(GraphCanvas, { machine: machine.value, graphName: 'Post Machine', instructionNodes: true, stateShape: shape, stateLabel: label, stateSubtitle: subtitle, edgeLabel: (s: string) => s,
+            diagnostics: issues.value, focusRequest: focus.value, tool: tool.value, selection: selected.value, connectFrom: source.value, traceState: current.value?.state ?? null,
+            onState, onEdge, onBackground, onMove: move, onCheck: () => { popup.value = 'validation'; }, onProperties: showProperties, onContextAction: onContext }),
+          h('div', { class: 'graph-canvas-footer', role: 'status' }, [h('span', message.value || 'Right-click instructions for properties · drag background to pan')])
+        ]),
+        h('aside', { class: 'graph-sidebar graph-right', inert: rightCollapsed.value, 'aria-hidden': rightCollapsed.value }, [
+          card('Graph overview', alphabetControls()),
+          testCard(), card('Selection', properties())
+        ])
+      ]),
+      dialog()
+    ]);
+  }
+});
