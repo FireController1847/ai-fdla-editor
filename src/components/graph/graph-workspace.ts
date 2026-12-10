@@ -477,7 +477,7 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
           ])
         ]),
         h('aside', { id: prefix + '-tests', class: 'graph-sidebar graph-right', inert: rightCollapsed.value, 'aria-hidden': rightCollapsed.value, 'aria-label': 'Alphabet, tests and selection' }, [
-          card('Graph settings', [
+          card('Graph overview', [
             h('p', { class: 'graph-muted' }, 'Inferred alphabet'),
             h('p', { class: 'graph-grow' }, machine.value.alphabet.length ? 'Σ = {' + machine.value.alphabet.join(', ') + '}' : 'Σ = ∅'),
             h('p', { role: 'status', class: validation.value.length ? 'graph-warning' : 'graph-valid' }, validation.value.length ? validation.value.length + ' issue(s) · see Check graph' : 'All structural checks pass')

@@ -1,5 +1,9 @@
 # Transition Graph
 
+## v0.5.2
+
+- **Polish:** Rename the read-only graph settings card to Graph overview.
+
 ## v0.5.1
 
 - **Workspace:** Restore New above Save and simplify the Load dialog to file imports.

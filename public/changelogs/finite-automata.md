@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.12.2
+
+- **Polish:** Rename the read-only graph settings card to Graph overview.
+
 ## v0.12.1
 
 - **Workspace:** Restore New above Save and move black-hole completion into the Check graph dialog, visible only when outgoing transitions are missing.
