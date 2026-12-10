@@ -1,4 +1,5 @@
 import { RADIUS, WIDTH, HEIGHT, type GraphMachine, type Point, type State } from './model.ts';
+import { outlineDistance, type NodeShape, type ShapeResolver } from './node-shape.ts';
 export interface RoutedEdge {
   from: number; to: number; symbols: string[]; path: string; label: Point;
 }
@@ -20,7 +21,7 @@ function penalty(point: Point, obstacles: readonly State[], clearance: number): 
     + Math.max(0, 16 - point.y) + Math.max(0, point.y - HEIGHT + 16));
   return result;
 }
-function between(a: State, b: State, states: State[], reverse: boolean): { path: string; label: Point } {
+function between(a: State, b: State, states: State[], reverse: boolean, shapeOf: ShapeResolver): { path: string; label: Point } {
   const direction = unit(vector(a, b));
   const normal = { x: -direction.y, y: direction.x };
   const center = mid(a, b);
@@ -29,8 +30,9 @@ function between(a: State, b: State, states: State[], reverse: boolean): { path:
   let best: { path: string; label: Point; score: number } | undefined;
   for (const offset of offsets) {
     const control = add(center, normal, offset);
-    const start = add(a, unit(vector(a, control)), RADIUS + 1);
-    const end = add(b, unit(vector(b, control)), RADIUS + 5);
+    const fromDirection = unit(vector(a, control)), toDirection = unit(vector(b, control));
+    const start = add(a, fromDirection, outlineDistance(shapeOf(a), fromDirection) + 1);
+    const end = add(b, toDirection, outlineDistance(shapeOf(b), toDirection) + 5);
     const label = add(quadratic(start, control, end, .5), normal, offset < 0 ? -13 : 13);
     let score = Math.abs(offset) * .2 + penalty(label, obstacles, RADIUS + 25);
     for (let i = 0; i <= 20; i++) score += penalty(quadratic(start, control, end, i / 20), obstacles, RADIUS + 15);
@@ -38,14 +40,16 @@ function between(a: State, b: State, states: State[], reverse: boolean): { path:
   }
   return best!;
 }
-function loop(state: State, states: State[]): { path: string; label: Point } {
+function loop(state: State, states: State[], shape: NodeShape): { path: string; label: Point } {
   const obstacles = states.filter(s => s.id !== state.id);
   const directions = [{ x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }];
   let best: { path: string; label: Point; score: number } | undefined;
   for (const [index, outward] of directions.entries()) {
     const side = { x: -outward.y, y: outward.x };
-    const start = add(add(state, outward, 25), side, -20);
-    const end = add(add(state, outward, 28), side, 24);
+    const fromDirection = unit(add({ x: outward.x * 25, y: outward.y * 25 }, side, -20));
+    const toDirection = unit(add({ x: outward.x * 28, y: outward.y * 28 }, side, 24));
+    const start = shape === 'circle' ? add(add(state, outward, 25), side, -20) : add(state, fromDirection, outlineDistance(shape, fromDirection) + 1);
+    const end = shape === 'circle' ? add(add(state, outward, 28), side, 24) : add(state, toDirection, outlineDistance(shape, toDirection) + 5);
     const c1 = add(add(state, outward, 94), side, -54);
     const c2 = add(add(state, outward, 94), side, 54);
     const label = add(state, outward, 94);
@@ -54,7 +58,7 @@ function loop(state: State, states: State[]): { path: string; label: Point } {
   }
   return best!;
 }
-export function routeEdges(machine: GraphMachine): RoutedEdge[] {
+export function routeEdges(machine: GraphMachine, shapeOf: ShapeResolver = () => 'circle'): RoutedEdge[] {
   const groups = new Map<string, { from: number; to: number; symbols: string[] }>();
   for (const t of machine.transitions) {
     const key = t.from + ':' + t.to;
@@ -67,8 +71,8 @@ export function routeEdges(machine: GraphMachine): RoutedEdge[] {
     const a = machine.states.find(s => s.id === group.from);
     const b = machine.states.find(s => s.id === group.to);
     if (!a || !b) continue;
-    const geometry = a.id === b.id ? loop(a, machine.states) :
-      between(a, b, machine.states, groups.has(b.id + ':' + a.id));
+    const geometry = a.id === b.id ? loop(a, machine.states, shapeOf(a)) :
+      between(a, b, machine.states, groups.has(b.id + ':' + a.id), shapeOf);
     result.push({ ...group, symbols: [...new Set(group.symbols)].sort((a, b) => a.localeCompare(b)), ...geometry });
   }
   return result;

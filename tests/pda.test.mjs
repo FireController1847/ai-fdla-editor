@@ -40,3 +40,11 @@ test('nondeterministic start may choose accepting branch', () => {
   assert.equal(simulate(g, 'pda', '').status, 'accepted');
   assert.ok(diagnostics(g, 'dpda').length);
 });
+
+test('triangle denotes blank and cannot become an input symbol', () => {
+  const g = examplePda('pda');
+  assert.equal(BLANK, 'Δ');
+  assert.equal(simulate(g, 'pda', BLANK).status, 'accepted');
+  assert.ok(!g.alphabet.includes(BLANK));
+  assert.ok(g.transitions.some(t => t.symbol === BLANK));
+});

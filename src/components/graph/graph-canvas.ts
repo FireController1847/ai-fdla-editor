@@ -1,6 +1,7 @@
 import { computed, defineComponent, h, nextTick, onMounted, onBeforeUnmount, ref, Teleport, useId, watch, type PropType } from 'vue';
 import { GRID, WIDTH, HEIGHT, RADIUS, displayLabel, type Point, type State, type GraphMachine, type GraphDiagnostic, type GraphTarget } from './model.ts';
 import { routeEdges } from './routing.ts';
+import { NODE_DIMENSIONS, type NodeShape, type ShapeResolver } from './node-shape.ts';
 import { useDialog } from '../use-dialog.ts';
 const MIN_ZOOM = 25;
 const MAX_ZOOM = 300;
@@ -23,6 +24,7 @@ export const GraphCanvas = defineComponent({
     machine: { type: Object as PropType<GraphMachine>, required: true },
     multipleStarts: { type: Boolean, default: false },
     instructionNodes: { type: Boolean, default: false },
+    stateShape: { type: Function as PropType<ShapeResolver> },
     stateLabel: { type: Function as PropType<(state: State) => string> },
     stateSubtitle: { type: Function as PropType<(state: State) => string> },
     edgeLabel: { type: Function as PropType<(label: string) => string> },
@@ -279,7 +281,7 @@ export const GraphCanvas = defineComponent({
         'aria-label': description, disabled, onClick: () => setZoom(value)
       }, label);
     }
-    const routes = computed(() => routeEdges(props.machine));
+    const routes = computed(() => routeEdges(props.machine, props.stateShape));
     let drag: { id: number; pointer: number; origin: Point; state: Point; moved: boolean; capture: Element } | null = null;
     let pan: { pointer: number; client: Point; center: Point; moved: boolean } | null = null;
     let suppressClick = false;
@@ -388,6 +390,14 @@ export const GraphCanvas = defineComponent({
       props.onState(state.id);
       props.onMove(state.id, { x: state.x + offset.x, y: state.y + offset.y });
     }
+    function outline(shape: NodeShape, className: string, inset = 0) {
+      const x = NODE_DIMENSIONS[shape].x - inset, y = NODE_DIMENSIONS[shape].y - inset;
+      if (shape === 'rectangle') return h('rect', { x: -x, y: -y, width: x * 2, height: y * 2, class: className });
+      if (shape === 'diamond') return h('polygon', { points: '0,' + -y + ' ' + x + ',0 0,' + y + ' ' + -x + ',0', class: className });
+      if (shape === 'oval') return h('ellipse', { rx: x, ry: y, class: className });
+      return h('circle', { r: x, class: className });
+    }
+
     const renderCanvas = () => h('div', { class: 'graph-canvas-view' }, [
       h('div', { class: 'graph-zoom-toolbar', role: 'group', 'aria-label': 'Graph zoom' }, [
         h('span', { class: 'graph-muted' }, 'Zoom'),
@@ -473,6 +483,7 @@ export const GraphCanvas = defineComponent({
         ...props.machine.states.map(state => {
           const selected = props.selection?.kind === 'state' && props.selection.id === state.id;
           const start = props.machine.starts.includes(state.id);
+          const shape = props.stateShape?.(state) ?? 'circle';
           const title = props.stateLabel?.(state) ?? state.name;
           const subtitle = props.stateSubtitle?.(state) ?? ((start ? '−' : '') + (state.final ? '+' : ''));
           const errors = stateErrors.value.get(state.id) ?? [];
@@ -486,13 +497,13 @@ export const GraphCanvas = defineComponent({
             onClick: (event: MouseEvent) => { event.stopPropagation(); if (suppressClick) { suppressClick = false; return; } props.onState(state.id); },
             onKeydown: (event: KeyboardEvent) => keyState(event, state)
           }, [
-            start ? h('path', { d: 'M -77 0 H -37', class: 'graph-start-arrow', 'marker-end': 'url(#' + arrowId('normal') + ')' }) : null,
+            start ? h('path', { d: 'M ' + (-NODE_DIMENSIONS[shape].x - 45) + ' 0 H ' + (-NODE_DIMENSIONS[shape].x - 5), class: 'graph-start-arrow', 'marker-end': 'url(#' + arrowId('normal') + ')' }) : null,
             invalid ? h('title', errors.join(' ')) : null,
-            invalid ? h('circle', { r: RADIUS + 5, class: 'graph-invalid-ring' }) : null,
-            h('circle', { r: RADIUS, class: 'graph-state-circle' }),
-            state.final ? h('circle', { r: RADIUS - 5, class: 'graph-final-ring' }) : null,
-            h('text', { y: 0, class: 'graph-state-name', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, title),
-            subtitle ? h('text', { y: 19, class: 'graph-state-sign', 'text-anchor': 'middle' }, subtitle) : null,
+            invalid ? outline(shape, 'graph-invalid-ring', -5) : null,
+            outline(shape, 'graph-state-circle'),
+            state.final && !props.instructionNodes ? outline(shape, 'graph-final-ring', 5) : null,
+            h('text', { y: props.instructionNodes && subtitle ? -5 : 0, class: 'graph-state-name', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, title),
+            subtitle ? h('text', { y: props.instructionNodes ? 11 : 19, class: 'graph-state-sign', 'text-anchor': 'middle' }, subtitle) : null,
             invalid ? h('g', { class: 'graph-invalid-badge', transform: 'translate(29 -29)' }, [h('circle', { r: 10 }), h('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central' }, '!')]) : null
           ]);
         })

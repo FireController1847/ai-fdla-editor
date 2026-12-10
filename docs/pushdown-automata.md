@@ -5,9 +5,9 @@ The editor uses the operation-state notation in the October 15 and October
 with no incoming edges, ACCEPT/REJECT halts with no outgoing edges,
 nonbranching PUSH and branching READ/POP. Place instructions using the
 shared dotted-grid canvas, then connect them. START/PUSH exits have no
-label; READ/POP exits match one character or □. A PUSH adds its selected
+label; READ/POP exits match one character or Δ. A PUSH adds its selected
 character to the top. READ consumes one tape character; POP consumes the
-top stack character. □ denotes end of input or empty stack, and does not
+top stack character. Δ denotes end of input or empty stack, and does not
 advance the tape or remove a character. Missing exits terminate that
 branch without acceptance. ACCEPT requires all input consumed, but not
 an empty stack (explicit POP tests can enforce that condition).
@@ -30,3 +30,8 @@ The transition and trace tables are read-only previews; the graph and
 properties support editing.
 Variant drafts are independent in memory; JSON exchange and IndexedDB
 persistence are not implemented for PDA in this initial release.
+
+Instruction nodes follow operation-specific shapes: rectangular PUSH,
+diamond READ/POP, and oval START/ACCEPT/REJECT. Halts and START have no
+secondary name on the canvas. Input and stack traces are continuous strips
+with shared cell borders. Δ is reserved for blanks, not an alphabet symbol.

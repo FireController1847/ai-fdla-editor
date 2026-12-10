@@ -1,4 +1,5 @@
 import { computed, defineComponent, h, ref, watch, type VNode } from 'vue';
+import type { NodeShape } from '../../components/graph/node-shape.ts';
 import { GraphCanvas, type ContextAction, type Selection, type Tool } from '../../components/graph/graph-canvas.ts';
 import { freePosition, removeEdge, snap, type GraphDiagnostic, type Point, type State } from '../../components/graph/model.ts';
 import { PopupDialog } from '../../components/popup-dialog.ts';
@@ -106,9 +107,13 @@ export const PushdownAutomata = defineComponent({
       message.value = '';
     }
     function label(state: State) { return machine.value.states.find(s => s.id === state.id)?.operation ?? state.name; }
+    function shape(state: State): NodeShape {
+      const op = machine.value.states.find(s => s.id === state.id)?.operation;
+      return op === 'PUSH' ? 'rectangle' : op === 'READ' || op === 'POP' ? 'diamond' : 'oval';
+    }
     function subtitle(state: State) {
       const node = machine.value.states.find(s => s.id === state.id);
-      if (!node) return '';
+      if (!node || node.operation === 'START' || halt(node.operation)) return '';
       if (node.operation === 'PUSH') return node.symbol + (mode.value === '2pda' ? ' · S' + node.stack : '');
       if (node.operation === 'POP' && mode.value === '2pda') return 'S' + node.stack;
       return node.name;
@@ -160,22 +165,25 @@ export const PushdownAutomata = defineComponent({
       ];
       return [h('p', { class: 'graph-muted' }, 'Select a state or transition.')];
     }
+    function strip(symbols: readonly string[], active: number, description: string) {
+      return h('div', { class: 'pda-tape', role: 'group', 'aria-label': description, tabindex: 0 }, [
+        h('div', { class: 'pda-tape-strip' }, symbols.map((symbol, index) =>
+          h('span', { key: index, class: ['pda-cell', index === active && 'pda-cell-active'],
+            title: index === active ? 'Current cell' : undefined }, symbol)))
+      ]);
+    }
     function tape() {
-      const input = Array.from(['Λ','ʌ'].includes(word.value) ? '' : word.value);
+      const input = Array.from(['Λ', 'ʌ', BLANK].includes(word.value) ? '' : word.value);
       const offset = current.value?.offset ?? 0;
       const begin = Math.max(0, offset - 3), end = Math.min(input.length + 1, offset + 5);
-      return h('div', { class: 'pda-tape', 'aria-label': 'Input tape' },
-        Array.from({ length: Math.max(1, end - begin) }, (_, i) => {
-          const index = begin + i;
-          return h('span', { key: index, class: ['pda-cell', index === offset && 'pda-cell-active'], title: 'Cell ' + index }, input[index] ?? BLANK);
-        }));
+      const symbols = Array.from({ length: Math.max(1, end - begin) }, (_, i) => input[begin + i] ?? BLANK);
+      return strip(symbols, offset - begin, 'Input tape');
     }
     function stackView(index: 0 | 1) {
       const contents = current.value?.stacks[index] ?? [];
       return h('div', { class: 'pda-stack-view' }, [
         h('span', { class: 'graph-muted' }, 'Stack ' + (index + 1) + ' · top first'),
-        h('div', { class: 'pda-tape' }, contents.length ? contents.slice(0, 12).map((s, i) => h('span', { key: i, class: ['pda-cell', i === 0 && 'pda-cell-active'] }, s)) : [h('span', { class: 'pda-cell' }, BLANK)]),
-        contents.length > 12 ? h('span', { class: 'graph-muted' }, '+' + (contents.length - 12) + ' more') : null
+        strip(contents.length ? contents : [BLANK], 0, 'Stack ' + (index + 1) + ', top first')
       ]);
     }
     function testCard() {
@@ -197,7 +205,7 @@ export const PushdownAutomata = defineComponent({
     }
     function table(trace = false) {
       const headings = trace ? ['Step', 'State', 'Action', 'Unread tape', 'Stack 1', ...(mode.value === '2pda' ? ['Stack 2'] : [])] : ['Source', 'Branch', 'Destination'];
-      const input = Array.from(['Λ','ʌ'].includes(word.value) ? '' : word.value);
+      const input = Array.from(['Λ','ʌ', BLANK].includes(word.value) ? '' : word.value);
       const rows = trace ? result.value.path.map((c, i) => [String(i), nameFor(c.state), c.action, input.slice(c.offset).join('') || BLANK, c.stacks[0].join('') || BLANK, ...(mode.value === '2pda' ? [c.stacks[1].join('') || BLANK] : [])])
         : machine.value.transitions.map(t => [nameFor(t.from), t.symbol || '—', nameFor(t.to)]);
       return h('div', { class: 'graph-table-scroll' }, [h('table', { class: 'graph-table' }, [
@@ -227,9 +235,9 @@ export const PushdownAutomata = defineComponent({
             button('→ Connect', () => choose('connect'), false, { class: ['graph-button', tool.value === 'connect' && 'graph-tool-active'] }),
             tool.value === 'connect' ? h('p', { class: 'graph-muted' }, source.value === null ? 'Select source.' : 'Select destination.') : null,
             tool.value === 'connect' && sourceState.value && branching(sourceState.value.operation) ? h('div', { class: 'pda-branch-input' }, [
-              h('label', 'Branch symbol (□ = blank)'),
+              h('label', 'Branch symbol (Δ = blank)'),
               h('input', { class: 'graph-input', value: branchLabel.value, maxlength: 2, 'aria-label': 'Branch symbol', onInput: (e: Event) => { branchLabel.value = (e.target as HTMLInputElement).value; } }),
-              button('□ Blank', () => { branchLabel.value = BLANK; })
+              button('Δ Blank', () => { branchLabel.value = BLANK; })
             ]) : null
           ]),
           card('Workspace', [button('New', () => { popup.value = 'new'; }), button('Example', () => { popup.value = 'example'; })])
@@ -244,13 +252,13 @@ export const PushdownAutomata = defineComponent({
               button(rightCollapsed.value ? 'Show details' : 'Hide details', () => { rightCollapsed.value = !rightCollapsed.value; })
             ])
           ]),
-          h(GraphCanvas, { machine: machine.value, graphName: 'Pushdown automaton', instructionNodes: true, stateLabel: label, stateSubtitle: subtitle, edgeLabel: (s: string) => s,
+          h(GraphCanvas, { machine: machine.value, graphName: 'Pushdown automaton', instructionNodes: true, stateShape: shape, stateLabel: label, stateSubtitle: subtitle, edgeLabel: (s: string) => s,
             diagnostics: issues.value, focusRequest: focus.value, tool: tool.value, selection: selected.value, connectFrom: source.value, traceState: current.value?.state ?? null,
             onState, onEdge, onBackground, onMove: move, onCheck: () => { popup.value = 'validation'; }, onProperties: showProperties, onContextAction: onContext }),
           h('div', { class: 'graph-canvas-footer', role: 'status' }, [h('span', message.value || 'Right-click instructions for properties · drag background to pan')])
         ]),
         h('aside', { class: 'graph-sidebar graph-right', inert: rightCollapsed.value, 'aria-hidden': rightCollapsed.value }, [
-          card('Graph overview', [h('p', { class: 'graph-muted' }, 'Input alphabet: ' + (machine.value.alphabet.join(', ') || '∅')), h('p', { class: 'graph-muted' }, 'Stack alphabet: ' + (stackAlphabet(machine.value).join(', ') || '∅')), h('p', { class: 'graph-muted' }, '□ is the blank symbol.')]),
+          card('Graph overview', [h('p', { class: 'graph-muted' }, 'Input alphabet: ' + (machine.value.alphabet.join(', ') || '∅')), h('p', { class: 'graph-muted' }, 'Stack alphabet: ' + (stackAlphabet(machine.value).join(', ') || '∅')), h('p', { class: 'graph-muted' }, 'Δ is the blank symbol.')]),
           testCard(), card('Selection', properties())
         ])
       ]),

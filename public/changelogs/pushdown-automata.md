@@ -1,5 +1,10 @@
 # Pushdown Automata
 
+## v0.3.0
+
+- **Notation:** Render PUSH as rectangles, READ/POP as diamonds, and START/ACCEPT/REJECT as ovals; route edges to the actual node outlines. Use Δ for blank.
+- **Trace:** Display input and stacks as contiguous, scrollable tape strips.
+
 ## v0.2.0
 
 - **Editor:** Added operation-state PDA, DPDA and two-stack PDA workspaces using the shared graph canvas and dialogs.

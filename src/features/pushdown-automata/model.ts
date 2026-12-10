@@ -3,11 +3,11 @@ import { addState, removeState, type GraphMachine, type GraphDiagnostic, type St
 export type Mode = 'pda' | 'dpda' | '2pda';
 export type Operation = 'START' | 'READ' | 'POP' | 'PUSH' | 'ACCEPT' | 'REJECT';
 export const OPERATIONS: readonly Operation[] = ['START', 'READ', 'POP', 'PUSH', 'ACCEPT', 'REJECT'];
-export const BLANK = '□';
+export const BLANK = 'Δ';
 export interface PdaState extends State { operation: Operation; stack: 1 | 2; symbol: string }
 export interface PdaMachine extends GraphMachine { states: PdaState[] }
 export function emptyPda(): PdaMachine { return { alphabet: [], states: [], starts: [], transitions: [], nextId: 0 }; }
-export const isSymbol = (s: string): boolean => /^[\p{L}\p{N}]$/u.test(s) && !['Λ', 'ʌ'].includes(s);
+export const isSymbol = (s: string): boolean => /^[\p{L}\p{N}]$/u.test(s) && !['Λ', 'ʌ', BLANK].includes(s);
 export const halt = (op: Operation): boolean => op === 'ACCEPT' || op === 'REJECT';
 export const branching = (op: Operation): boolean => op === 'READ' || op === 'POP';
 export function sync(machine: PdaMachine): void {
@@ -30,7 +30,7 @@ export function place(machine: PdaMachine, point: Point, operation: Operation): 
   return instruction;
 }
 export function deleteNode(machine: PdaMachine, id: number): void { removeState(machine, id); sync(machine); }
-export function normalizeLabel(value: string): string { return ['Λ', 'ʌ', ''].includes(value) ? BLANK : value; }
+export function normalizeLabel(value: string): string { return ['Λ', 'ʌ', '□', BLANK, ''].includes(value) ? BLANK : value; }
 function edgeIssue(machine: PdaMachine, mode: Mode, edge: Transition): string {
   const from = machine.states.find(s => s.id === edge.from), to = machine.states.find(s => s.id === edge.to);
   if (!from || !to) return 'Missing endpoint.';
@@ -76,7 +76,7 @@ const MAX_CONFIGURATIONS = 12000, MAX_STACK = 128, MAX_WORK = 100000;
 export function simulate(machine: PdaMachine, mode: Mode, input: string): PdaResult {
   const fail = (status: PdaResult['status'], message: string): PdaResult => ({ status, message, path: [] });
   if (diagnostics(machine, mode).length) return fail('invalid', 'Check the graph before testing.');
-  const word = Array.from(['Λ', 'ʌ'].includes(input) ? '' : input);
+  const word = Array.from(['Λ', 'ʌ', BLANK].includes(input) ? '' : input);
   if (word.length > 128) return fail('unknown', 'Input exceeds 128 symbols.');
   const outside = word.find(s => !machine.alphabet.includes(s));
   if (outside !== undefined) return fail('rejected', 'Outside input alphabet: ' + outside);
