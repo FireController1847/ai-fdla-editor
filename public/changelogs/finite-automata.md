@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.7.1
+
+- **Fix:** Defer canvas Teleport target resolution until the dialog is mounted, preventing a null-parent error when maximizing the graph.
+
 ## v0.7.0
 
 - **Canvas:** Use a hand cursor on the idle background and the move cursor only while pressing it. Scroll over the background to zoom in 25% steps around the pointer.

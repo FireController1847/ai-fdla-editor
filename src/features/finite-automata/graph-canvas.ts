@@ -309,7 +309,10 @@ export const GraphCanvas = defineComponent({
         'aria-label': 'Maximized finite automata graph',
         onClose: restoreInline, onClick: backdropClick
       }),
-      h(Teleport, { to: '#fa-maximized-dialog', disabled: !maximized.value }, [renderCanvas()])
+      // The dialog is rendered inside the same mounting tree. Resolve its
+      // target only after that tree is attached to the document; otherwise
+      // a disabled Teleport can retain a null target until first expansion.
+      h(Teleport, { to: '#fa-maximized-dialog', defer: true, disabled: !maximized.value }, [renderCanvas()])
     ]);
   }
 });
