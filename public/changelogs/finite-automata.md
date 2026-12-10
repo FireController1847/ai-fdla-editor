@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.7.2
+
+- **Fix:** Consume ordinary wheel events across the entire graph and zoom over states and transitions as well as the background, preventing accidental page scrolling.
+
 ## v0.7.1
 
 - **Fix:** Defer canvas Teleport target resolution until the dialog is mounted, preventing a null-parent error when maximizing the graph.

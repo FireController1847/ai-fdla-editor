@@ -116,9 +116,11 @@ export const GraphCanvas = defineComponent({
     }
 
     function wheelZoom(event: WheelEvent): void {
-      if (!isBackground(event.target) || event.ctrlKey || event.metaKey || !event.deltaY) return;
+      if (event.ctrlKey || event.metaKey) return;
+      // Consume ordinary wheel input throughout the canvas, including states,
+      // edges, horizontal scroll, and the zoom limits.
       event.preventDefault();
-      if (drag || pan) return;
+      if (!event.deltaY || drag || pan) return;
       const previous = zoom.value;
       const bounds = svg.value?.getBoundingClientRect();
       setZoom(previous + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP));
@@ -243,7 +245,7 @@ export const GraphCanvas = defineComponent({
         width: '100%', height: '100%',
         viewBox: [view.value.x, view.value.y, view.value.width, view.value.height].join(' '),
         preserveAspectRatio: 'none',
-        'aria-label': 'Finite automaton graph. Drag the background to pan; scroll over the background to zoom. Select states with Tab and Enter; move with arrow keys.',
+        'aria-label': 'Finite automaton graph. Drag the background to pan; scroll anywhere on the graph to zoom. Select states with Tab and Enter; move with arrow keys.',
         onWheel: wheelZoom,
         onPointerdown: beginBackground,
         onPointermove: move, onPointerup: finish, onPointercancel: finish, onLostpointercapture: finish

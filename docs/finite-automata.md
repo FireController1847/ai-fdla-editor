@@ -28,10 +28,11 @@ The SVG viewport initially centers on the automaton (or the middle of an
 empty grid), and recenters on new/load or via the Center graph button.
 The background shows a hand pointer when idle and a four-direction move
 cursor only during an active background press. Drag to pan at any zoom.
-Scroll up or down over the background to zoom in or out by 25 percentage
-points, keeping the point under the cursor stationary. Wheel zoom uses the
-same 25–300% limits as the toolbar and does not intercept browser zoom
-shortcuts or wheel events over states, transitions, or sidebars.
+Scroll up or down anywhere on the graph, including states and transitions,
+to zoom in or out by 25 percentage points, keeping the point under the cursor
+stationary. The canvas consumes ordinary wheel events even at the 25–300%
+zoom limits and during dragging, preventing accidental page scrolling.
+Browser zoom shortcuts and scrolling outside the canvas remain unchanged.
 A short click still performs the selected tool's normal action; dragging
 never creates a state. The grid remains a fixed logical 1440 × 960 area;
 placement outside that area is ignored. Panning changes the camera only.
