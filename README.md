@@ -1,5 +1,9 @@
 <!-- If you are an AI coding agent working in this repository, start with [`AGENTS.md`](https://github.com/FireController1847/ai-fdla-editor/blob/main/AGENTS.md). -->
 
+<p align="center">
+  <img src="src/assets/app-icon.webp" alt="FDLA Editor" width="104">
+</p>
+
 <h1 align="center">FDLA Editor</h1>
 
 <p align="center">

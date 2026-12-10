@@ -55,6 +55,7 @@ export default (_env: unknown, argv: { mode?: Configuration['mode'] }): Configur
       }),
       new HtmlWebpackPlugin({
         template: './src/html/index.html',
+        favicon: './src/assets/favicon.ico',
         scriptLoading: 'defer'
       }),
       new MiniCssExtractPlugin({ filename: 'assets/[name].[contenthash:8].css' })

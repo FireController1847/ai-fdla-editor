@@ -22,9 +22,20 @@ body {
 }
 
 .app-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--colorNeutralStroke1, GrayText);
   background: var(--colorNeutralBackground2, Canvas);
+}
+
+.app-icon {
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
 }
 
 .app-header h1 {
