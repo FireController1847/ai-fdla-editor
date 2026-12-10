@@ -87,7 +87,7 @@ export function openDataDatabase(): Promise<IDBDatabase> {
         const store = database.createObjectStore(name, { keyPath: definition.key as string | string[] });
         if ('indexes' in definition) {
           for (const [index, keys] of Object.entries(definition.indexes)) {
-            store.createIndex(index, keys as string[]);
+            store.createIndex(index, [...keys]);
           }
         }
       }

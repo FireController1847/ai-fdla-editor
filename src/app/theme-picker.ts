@@ -17,7 +17,7 @@ export const ThemePicker = defineComponent({
       onChange: (event: Event) => {
         if (!(event.target instanceof HTMLSelectElement)) return;
         const selected = options.find(option => option.id === (event.target as HTMLSelectElement).value);
-        if (selected) onChange(selected.id);
+        if (selected?.id === 'light' || selected?.id === 'dark') onChange(selected.id);
       },
     }, options.map((option) => h('option', {
       key: option.id,
