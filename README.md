@@ -1,6 +1,6 @@
 # FDLA Editor
 
-A browser-based formal languages and automata editor. This initial scaffold contains only the application foundation.
+A browser-based formal languages and automata editor. The seven independently versioned applications currently provide empty workspaces.
 
 ## Development
 
@@ -18,6 +18,11 @@ The application uses Vue 3 render functions, Fluent 2 Web Components, and webpac
 ## Structure
 
 - `src/app/`: application entry and root component
+- `src/features/`: per-application components, metadata, and registry
+- `src/components/`: shared Vue components
+- `public/changelogs/`: per-application release notes
 - `src/core/`: shared application infrastructure
 - `src/html/`: HTML template
 - `src/styles/`: shared styles
+
+See [application versioning](docs/app-versions.md) for the release policy.

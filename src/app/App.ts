@@ -1,13 +1,78 @@
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, ref } from 'vue';
+import { features } from '../features/feature-registry.ts';
+import type { FeatureId } from '../features/feature-definitions.ts';
+
+const tabId = (id: FeatureId): string => `feature-tab-${id}`;
+const panelId = (id: FeatureId): string => `feature-panel-${id}`;
 
 export const App = defineComponent({
   name: 'App',
   setup() {
+    const activeId = ref<FeatureId>('regular-expression');
+
+    function onTabKeydown(event: KeyboardEvent, index: number): void {
+      let nextIndex: number;
+      switch (event.key) {
+        case 'ArrowRight':
+          nextIndex = (index + 1) % features.length;
+          break;
+        case 'ArrowLeft':
+          nextIndex = (index + features.length - 1) % features.length;
+          break;
+        case 'Home':
+          nextIndex = 0;
+          break;
+        case 'End':
+          nextIndex = features.length - 1;
+          break;
+        default:
+          return;
+      }
+
+      const next = features[nextIndex];
+      if (!next) return;
+      event.preventDefault();
+      activeId.value = next.id;
+      document.getElementById(tabId(next.id))?.focus();
+    }
+
     return () => h('div', { class: 'app-shell' }, [
       h('header', { class: 'app-header' }, [
         h('h1', 'FDLA Editor')
       ]),
-      h('main', { class: 'app-workspace', 'aria-label': 'Editor workspace' })
+      h('nav', { class: 'app-navigation', 'aria-label': 'Formal language applications' }, [
+        h('div', { class: 'app-tab-list', role: 'tablist', 'aria-label': 'Applications' },
+          features.map((feature, index) => h('button', {
+            key: feature.id,
+            id: tabId(feature.id),
+            type: 'button',
+            role: 'tab',
+            class: 'app-tab',
+            'aria-selected': activeId.value === feature.id,
+            'aria-controls': panelId(feature.id),
+            tabindex: activeId.value === feature.id ? 0 : -1,
+            onClick: () => { activeId.value = feature.id; },
+            onKeydown: (event: KeyboardEvent) => onTabKeydown(event, index)
+          }, feature.label))
+        )
+      ]),
+      h('main', { class: 'app-workspace', 'aria-label': 'Editor workspace' },
+        features.map(feature => h('section', {
+          key: feature.id,
+          id: panelId(feature.id),
+          role: 'tabpanel',
+          'aria-labelledby': tabId(feature.id),
+          tabindex: 0,
+          hidden: activeId.value !== feature.id,
+          class: 'app-panel'
+        }, [
+          h('div', { class: 'app-panel-heading' }, [
+            h('h2', feature.label),
+            h('span', { class: 'app-version', title: 'Application version' }, `v${feature.version}`)
+          ]),
+          h(feature.component)
+        ]))
+      )
     ]);
   }
 });

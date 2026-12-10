@@ -37,3 +37,99 @@ body {
   flex: 1;
   min-width: 0;
 }
+
+.app-navigation {
+  background: var(--colorNeutralBackground2, Canvas);
+  border-bottom: 1px solid var(--colorNeutralStroke1, GrayText);
+  min-width: 0;
+}
+
+.app-tab-list {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 0 16px;
+}
+
+.app-tab {
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 4px 4px 0 0;
+  background: transparent;
+  color: var(--colorNeutralForeground2, CanvasText);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app-tab:hover {
+  background: var(--colorSubtleBackgroundHover, ButtonFace);
+  color: var(--colorNeutralForeground1, CanvasText);
+}
+
+.app-tab[aria-selected="true"] {
+  color: var(--colorNeutralForeground1, CanvasText);
+  font-weight: 600;
+}
+
+.app-tab[aria-selected="true"]::after {
+  position: absolute;
+  inset: auto 12px 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--colorBrandStroke1, Highlight);
+  content: "";
+}
+
+.app-tab:focus-visible,
+.app-panel:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2, Highlight);
+  outline-offset: -3px;
+}
+
+.app-panel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.app-workspace {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  padding: 20px;
+}
+
+.app-panel-heading h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.app-version {
+  color: var(--colorNeutralForeground3, GrayText);
+  font-size: 12px;
+}
+
+.feature-workspace {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (forced-colors: active) {
+  .app-tab[aria-selected="true"]::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

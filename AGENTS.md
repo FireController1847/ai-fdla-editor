@@ -6,3 +6,5 @@
 - Keep strict typing enabled; validate external data from `unknown`.
 - Use `npm start`, `npm run typecheck`, and `npm run build`. Do not commit generated `dist/` or `node_modules/`.
 - Keep changes focused; do not add speculative features or test-only dependencies.
+- Register applications in `src/features/feature-definitions.ts` and `src/features/feature-registry.ts`. Keep each app's implementation in its own feature directory, with shared components under `src/components/`.
+- Follow `docs/app-versions.md`; update only affected app versions and their matching changelogs. Keep DPDA and 2PDA inside Pushdown Automata.
