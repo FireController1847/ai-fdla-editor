@@ -1,5 +1,10 @@
 # Regular Expression
 
+## v0.2.0
+
+- **Editor:** Added an alphabet-aware expression builder, course notation palette, syntax validation, and selectable expression tree.
+- **Analysis:** Added whole-word membership testing and bounded language previews using formal automata semantics.
+
 ## v0.1.0
 
 - **Foundation:** Added an independently versioned application workspace and navigation tab.
