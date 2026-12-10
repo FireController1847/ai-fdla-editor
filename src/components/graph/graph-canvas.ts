@@ -22,6 +22,10 @@ export const GraphCanvas = defineComponent({
   props: {
     machine: { type: Object as PropType<GraphMachine>, required: true },
     multipleStarts: { type: Boolean, default: false },
+    instructionNodes: { type: Boolean, default: false },
+    stateLabel: { type: Function as PropType<(state: State) => string> },
+    stateSubtitle: { type: Function as PropType<(state: State) => string> },
+    edgeLabel: { type: Function as PropType<(label: string) => string> },
     graphName: { type: String, required: true },
     diagnostics: { type: Array as PropType<readonly GraphDiagnostic[]>, required: true },
     focusRequest: { type: Object as PropType<Point | null>, default: null },
@@ -130,8 +134,8 @@ export const GraphCanvas = defineComponent({
         heading = state.name;
         items = [
           { label: 'Properties', run: () => { props.onProperties(target, origin); } },
-          { separatorBefore: true, label: props.multipleStarts && props.machine.starts.includes(state.id) ? 'Remove start designation' : 'Set as start state (−)', disabled: props.machine.starts.includes(state.id) && (!props.multipleStarts || props.machine.starts.length === 1), run: action({ kind: 'start', id: state.id }) },
-          { label: state.final ? 'Remove final designation' : 'Set as final state (+)', run: action({ kind: 'toggle-final', id: state.id }) },
+          ...(!props.instructionNodes ? [{ separatorBefore: true, label: props.multipleStarts && props.machine.starts.includes(state.id) ? 'Remove start designation' : 'Set as start state (−)', disabled: props.machine.starts.includes(state.id) && (!props.multipleStarts || props.machine.starts.length === 1), run: action({ kind: 'start', id: state.id }) },
+          { label: state.final ? 'Remove final designation' : 'Set as final state (+)', run: action({ kind: 'toggle-final', id: state.id }) }] : []),
           { separatorBefore: true, label: 'Delete state', danger: true, run: action({ kind: 'delete', target }) }
         ];
       } else if (target?.kind === 'edge') {
@@ -140,7 +144,7 @@ export const GraphCanvas = defineComponent({
         const symbols = [...new Set(props.machine.transitions.filter(t => t.from === target.from && t.to === target.to).map(t => t.symbol))];
         items = [
           { label: 'Properties', run: () => { props.onProperties(target, origin); } },
-          ...symbols.map((symbol, index) => ({ separatorBefore: index === 0, label: 'Remove label ' + displayLabel(symbol), run: action({ kind: 'remove-symbol', from: target.from, to: target.to, symbol }) })),
+          ...symbols.map((symbol, index) => ({ separatorBefore: index === 0, label: 'Remove label ' + (props.edgeLabel?.(symbol) || displayLabel(symbol)), run: action({ kind: 'remove-symbol', from: target.from, to: target.to, symbol }) })),
           { separatorBefore: true, label: 'Delete connection', danger: true, run: action({ kind: 'delete', target }) }
         ];
       } else {
@@ -148,7 +152,7 @@ export const GraphCanvas = defineComponent({
         const outside = p.x < 0 || p.x > WIDTH || p.y < 0 || p.y > HEIGHT;
         items = [
           { label: 'Add state', disabled: outside, run: action({ kind: 'add', point: p, final: false }) },
-          { label: 'Add final state', disabled: outside, run: action({ kind: 'add', point: p, final: true }) },
+          ...(!props.instructionNodes ? [{ label: 'Add final state', disabled: outside, run: action({ kind: 'add', point: p, final: true }) }] : []),
           { separatorBefore: true, label: 'Center graph', run: recenter },
           { label: 'Reset zoom', disabled: zoom.value === 100, run: () => setZoom(100) }
         ];
@@ -442,7 +446,7 @@ export const GraphCanvas = defineComponent({
           const selected = props.selection?.kind === 'edge' && props.selection.from === edge.from && props.selection.to === edge.to;
           const errors = edgeErrors.value.get(edge.from + ':' + edge.to) ?? [];
           const invalid = errors.length > 0;
-          const label = edge.symbols.map(displayLabel).join(', ');
+          const label = edge.symbols.map(symbol => props.edgeLabel ? props.edgeLabel(symbol) : displayLabel(symbol)).filter(Boolean).join(', ');
           const width = Math.max(25, Array.from(label).length * 8 + 12);
           const choose = (event: MouseEvent | KeyboardEvent) => {
             event.stopPropagation(); props.onEdge(edge.from, edge.to);
@@ -462,18 +466,20 @@ export const GraphCanvas = defineComponent({
             invalid ? h('title', errors.join(' ')) : null,
             h('path', { d: edge.path, class: 'graph-edge-hit' }),
             h('path', { d: edge.path, class: 'graph-edge-line', 'marker-end': 'url(#' + arrowId(invalid ? 'invalid' : selected ? 'selected' : 'normal') + ')' }),
-            h('rect', { x: edge.label.x - width / 2, y: edge.label.y - 11, width, height: 22, rx: 4, class: 'graph-edge-label-bg' }),
-            h('text', { x: edge.label.x, y: edge.label.y, class: 'graph-edge-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, label)
+            label ? h('rect', { x: edge.label.x - width / 2, y: edge.label.y - 11, width, height: 22, rx: 4, class: 'graph-edge-label-bg' }) : null,
+            label ? h('text', { x: edge.label.x, y: edge.label.y, class: 'graph-edge-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, label) : null
           ]);
         }),
         ...props.machine.states.map(state => {
           const selected = props.selection?.kind === 'state' && props.selection.id === state.id;
           const start = props.machine.starts.includes(state.id);
+          const title = props.stateLabel?.(state) ?? state.name;
+          const subtitle = props.stateSubtitle?.(state) ?? ((start ? '−' : '') + (state.final ? '+' : ''));
           const errors = stateErrors.value.get(state.id) ?? [];
           const invalid = errors.length > 0;
           return h('g', { key: state.id, transform: 'translate(' + state.x + ' ' + state.y + ')',
             class: ['graph-state', selected && 'graph-selected', props.connectFrom === state.id && 'graph-connecting', props.traceState === state.id && 'graph-trace-active', invalid && 'graph-invalid'],
-            role: 'button', tabindex: 0, 'aria-label': state.name + (start ? ', start' : '') + (state.final ? ', accepting' : '') + (invalid ? '. ' + errors.join(' ') : ''),
+            role: 'button', tabindex: 0, 'aria-label': title + (subtitle ? ', ' + subtitle : '') + (start ? ', start' : '') + (state.final ? ', accepting' : '') + (invalid ? '. ' + errors.join(' ') : ''),
             onContextmenu: (event: MouseEvent) => openMenu(event, { kind: 'state', id: state.id }),
             onDblclick: (event: MouseEvent) => { event.stopPropagation(); if (props.tool === 'select') props.onProperties({ kind: 'state', id: state.id }, event.currentTarget as Element); },
             onPointerdown: (event: PointerEvent) => begin(event, state),
@@ -485,8 +491,8 @@ export const GraphCanvas = defineComponent({
             invalid ? h('circle', { r: RADIUS + 5, class: 'graph-invalid-ring' }) : null,
             h('circle', { r: RADIUS, class: 'graph-state-circle' }),
             state.final ? h('circle', { r: RADIUS - 5, class: 'graph-final-ring' }) : null,
-            h('text', { y: 0, class: 'graph-state-name', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, state.name),
-            start || state.final ? h('text', { y: 19, class: 'graph-state-sign', 'text-anchor': 'middle' }, (start ? '−' : '') + (state.final ? '+' : '')) : null,
+            h('text', { y: 0, class: 'graph-state-name', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, title),
+            subtitle ? h('text', { y: 19, class: 'graph-state-sign', 'text-anchor': 'middle' }, subtitle) : null,
             invalid ? h('g', { class: 'graph-invalid-badge', transform: 'translate(29 -29)' }, [h('circle', { r: 10 }), h('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central' }, '!')]) : null
           ]);
         })

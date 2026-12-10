@@ -13,7 +13,7 @@ When transitions are missing, the Check graph dialog offers a completion
 command that creates a nonaccepting black-hole state,
 fills missing destinations and adds loops for all alphabet symbols.
 Transition creation cannot add a second outgoing destination for a symbol;
-the property inspector/table explicitly replaces a destination.
+the property inspector explicitly replaces a destination.
 
 Use the left tools to place a state/final state or enter a transition
 symbol and click its source and destination (twice on one state for a loop).
@@ -22,7 +22,7 @@ shown read-only. Adding a new symbol requires a destination for it at every
 state. Deleting the last occurrence removes that symbol from the alphabet.
 An FA with states but no symbols is incomplete in this editor.
 Select mode supports dragging and keyboard movement. Component properties
-and the editable transition table are on-demand dialogs using PopupDialog. The right sidebar is limited to the alphabet summary,
+and the read-only transition table are on-demand dialogs using PopupDialog. The right sidebar is limited to the alphabet summary,
 validation, and compact word testing. The graph header provides independent
 Show/Hide tools and tests buttons.
 Collapsing a sidebar frees its space without resetting graph zoom, selection,

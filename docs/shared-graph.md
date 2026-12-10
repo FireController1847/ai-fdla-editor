@@ -31,3 +31,7 @@ FA and TG. See [Graph JSON and local drafts](graph-document.md).
 Graph alphabets are derived from transition labels by inferAlphabet and
 updated through replaceTransitions; the JSON v1 alphabet field is retained
 as a derived snapshot, not a separate editable declaration.
+
+PDA uses the shared GraphCanvas with instruction-specific labels, subtitles,
+branch rendering, and context menu options. Its model and configuration
+simulation are separate from FA/TG rules and graph document persistence.

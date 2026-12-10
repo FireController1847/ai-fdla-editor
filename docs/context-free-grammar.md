@@ -25,9 +25,8 @@ empty language. These analysis results are not structural errors.
 
 Membership uses Earley chart recognition with one parse witness per item;
 unit cycles, null productions, left recursion and ambiguity do not require
-normal-form conversion. Accepted inputs show one leftmost derivation (October 27
-notes), highlighting the production row used at each step. This does not decide
-grammar ambiguity or enumerate all derivations. Word length is limited to
+normal-form conversion. Accepted inputs show the selected leftmost derivation (October 27
+notes), highlighting the production row used at each step. A bounded leftmost search finds up to 12 distinct derivation witnesses for the tested word, selectable in the test panel and Tree preview. It reports whether the search exhausted its possibilities; a single witness does not establish unambiguity when limits are reached. Recognition is independent of enumeration. Word length is limited to
 64 symbols, chart size to 40,000 items and work to 600,000 insertion attempts.
 A resource limit reports unknown, not rejected. Derivation display is limited
 to 300 production steps and 1,024 frontier symbols, independently of recognition.
@@ -36,5 +35,5 @@ Additional UI limits: 64 rows, 128 distinct alternatives, 64 symbols per RHS,
 
 Uses the existing PopupDialog for confirmation and validation. Grammar state
 is independent of FA/TG and retained while switching tabs; persistence,
-normal-form transformations, grammar conversion and parse-tree visualization
+normal-form transformations, grammar conversion
 are not included in this first release.

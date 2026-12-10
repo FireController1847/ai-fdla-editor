@@ -372,7 +372,7 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
               : ['From', 'Label', 'To'].map(column => h('th', { scope: 'col' }, column)))]),
             h('tbody', deterministic ? machine.value.states.map(s => h('tr', { key: s.id }, [
               h('th', { scope: 'row' }, (machine.value.starts.includes(s.id) ? '− ' : '') + (s.final ? '+ ' : '') + s.name),
-              ...machine.value.alphabet.map(symbol => h('td', { key: symbol }, [destination(s.id, symbol)]))
+              ...machine.value.alphabet.map(symbol => { const target = deterministic.targetFor(machine.value, s.id, symbol); return h('td', { key: symbol, class: target === null ? 'graph-warning' : undefined }, target === null ? '—' : nameFor(target)); })
             ])) : machine.value.transitions.map(t => h('tr', { key: JSON.stringify([t.from, t.to, t.symbol]) }, [
               h('td', nameFor(t.from)), h('td', displayLabel(t.symbol)), h('td', nameFor(t.to))
             ])))

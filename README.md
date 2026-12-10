@@ -45,15 +45,15 @@ FDLA Editor is a lightweight learning project built around the ideas taught in f
 
 Rather than treating every model as the same kind of editor, each application has its own workspace and independent version. The tabs follow the progression from regular languages through context-free languages to general computation.
 
-The Regular Expression, Finite Automata, Transition Graph and Context-Free Grammar applications are available as initial working editors. The other three applications currently have their own starter workspaces. The table below describes the current editors and what the remaining applications are intended to support as development progresses.
+The Regular Expression, Finite Automata, Transition Graph, Context-Free Grammar and Pushdown Automata applications are available as initial working editors. The other two applications currently have their own starter workspaces. The table below describes the current editors and what the remaining applications are intended to support as development progresses.
 
 | Application | What it is for |
 | --- | --- |
 | **Regular Expression** | Build alphabet-aware regular expressions with a course notation palette, syntax validation, a selectable expression tree, whole-word membership testing, and bounded language previews. |
-| **Finite Automata** | Construct deterministic finite-state machines visually on a dotted snap grid, edit transition tables, validate completeness, and trace input strings. |
+| **Finite Automata** | Construct deterministic finite-state machines visually on a dotted snap grid, preview transition tables, validate completeness, and trace input strings. |
 | **Transition Graph** | Visually construct nondeterministic transition graphs with multiple start states, word-labeled and null transitions, and test input membership with accepting-path traces. |
-| **Context-Free Grammar** | Edit vertical production rules, validate symbol declarations, test word membership and explore leftmost derivations and grammar analysis. |
-| **Pushdown Automata** | Explore stack-based computation, including deterministic and two-stack variants. |
+| **Context-Free Grammar** | Edit vertical production rules, infer symbols, test word membership and select leftmost derivations with parse-tree previews. |
+| **Pushdown Automata** | Construct instruction-based PDA, DPDA and two-stack PDA graphs, test words and inspect tape/stack traces. |
 | **Post Machine** | Explore computation through queue-based READ and ADD operations. |
 | **Turing Machine** | Explore tape-based computation, state transitions, and the limits of what machines can decide. |
 

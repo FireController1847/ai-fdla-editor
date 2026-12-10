@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.12.3
+
+- **Preview:** Transition table is read-only; edit transitions in graph properties.
+
 ## v0.12.2
 
 - **Polish:** Rename the read-only graph settings card to Graph overview.

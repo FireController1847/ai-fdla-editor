@@ -1,0 +1,5 @@
+.pda-variants { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
+.pda-tape { display: flex; flex-wrap: wrap; gap: 3px; min-height: 30px; }
+.pda-cell { display: inline-grid; place-items: center; min-width: 26px; height: 28px; padding: 2px; border: 1px solid var(--colorNeutralStroke2, GrayText); border-radius: 3px; font-family: monospace; }
+.pda-cell-active { background: var(--colorBrandBackground2, ButtonFace); border-color: var(--colorBrandStroke1, Highlight); }
+.pda-stack-view, .pda-branch-input { display: grid; gap: 5px; min-width: 0; }

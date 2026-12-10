@@ -104,3 +104,18 @@ test('existing graph documents may use Greek terminal letters', () => {
   assert.equal(tgRules.trace(loaded, 'λ').accepted, true);
   assert.equal(tgRules.trace(loaded, '').accepted, false);
 });
+
+test('distinct leftmost derivations for ambiguous input', () => {
+  const g = grammar([['S', 'SS, a']]);
+  const r = membership(g, 'aaa');
+  assert.equal(r.status, 'accepted');
+  assert.equal(r.derivations.length, 2);
+  assert.equal(r.exhaustive, true);
+  assert.ok(r.derivations.every(d => d.steps.at(-1).form === 'aaa'));
+});
+test('unit cycles yield multiple witnesses without affecting recognition', () => {
+  const r = membership(grammar([['S', 'S, a']]), 'a');
+  assert.equal(r.status, 'accepted');
+  assert.ok(r.derivations.length > 1);
+  assert.equal(r.exhaustive, false);
+});

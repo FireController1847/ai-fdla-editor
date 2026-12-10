@@ -1,5 +1,9 @@
 # Context-Free Grammar
 
+## v0.4.0
+
+- **Derivations:** Select among multiple bounded leftmost derivation witnesses and preview the corresponding parse tree in a dialog.
+
 ## v0.3.0
 
 - **Editor:** Infer terminals and nonterminals from production rows; remove separate declarations and add a left-recursive example.

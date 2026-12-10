@@ -1,0 +1,32 @@
+# Pushdown Automata
+
+The editor uses the operation-state notation in the October 15 and October
+29 CS 4410 notes: a one-way input tape, initially empty stack, one START
+with no incoming edges, ACCEPT/REJECT halts with no outgoing edges,
+nonbranching PUSH and branching READ/POP. Place instructions using the
+shared dotted-grid canvas, then connect them. START/PUSH exits have no
+label; READ/POP exits match one character or □. A PUSH adds its selected
+character to the top. READ consumes one tape character; POP consumes the
+top stack character. □ denotes end of input or empty stack, and does not
+advance the tape or remove a character. Missing exits terminate that
+branch without acceptance. ACCEPT requires all input consumed, but not
+an empty stack (explicit POP tests can enforce that condition).
+
+PDA permits multiple matching READ/POP/START exits; DPDA permits at most
+one exit per observed symbol and at most one unconditional START exit.
+PUSH requires exactly one exit. Two-stack PDA permits choosing stack 1
+or 2 on PUSH and POP. The supplied two-stack lecture contains only a
+heading, so the blank convention, full-input acceptance, and independent
+stack selection are documented implementation choices. The examples use
+one stack to recognize equal blocks of a and b including the empty word.
+
+Simulation explores configurations (instruction, tape offset, both stacks)
+with breadth-first search. It shows one accepting trace, or a representative
+dead-end trace if none exists. Duplicate configurations are not revisited.
+A search cap (12,000 configurations, 100,000 edge expansions, 128 characters
+per stack, 128 input symbols) yields undetermined rather than rejection.
+The trace table shows the remaining tape and stack contents top-first.
+The transition and trace tables are read-only previews; the graph and
+properties support editing.
+Variant drafts are independent in memory; JSON exchange and IndexedDB
+persistence are not implemented for PDA in this initial release.

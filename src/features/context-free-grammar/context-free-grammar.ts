@@ -2,6 +2,7 @@ import { computed, defineComponent, h, nextTick, ref, watch, type VNode } from '
 import { PopupDialog } from '../../components/popup-dialog.ts';
 import { MAX_ROWS, NULL_WORD, START, summarize, validate, type ProductionRow } from './model.ts';
 import { membership } from './membership.ts';
+import { renderTree } from './tree-preview.ts';
 import './context-free-grammar.css';
 
 const examples = [
@@ -19,16 +20,18 @@ export const ContextFreeGrammar = defineComponent({
     let nextId = 1;
     const word = ref(examples[0].word);
     const step = ref(0);
+    const derivationIndex = ref(0);
     const selectedRow = ref<number | null>(null);
     const message = ref('');
-    const popup = ref<'replace' | 'validation' | null>(null);
+    const popup = ref<'replace' | 'validation' | 'tree' | null>(null);
     const pendingExample = ref<number | null>(null);
     const exampleIndex = ref(0);
     const validated = computed(() => validate(rows.value));
     const analysis = computed(() => validated.value.grammar ? summarize(validated.value.grammar) : null);
     const result = computed(() => validated.value.grammar ? membership(validated.value.grammar, word.value) : null);
-    const currentStep = computed(() => result.value?.steps[step.value]);
-    watch(result, () => { step.value = 0; });
+    const selectedDerivation = computed(() => result.value?.derivations[derivationIndex.value]);
+    const currentStep = computed(() => selectedDerivation.value?.steps[step.value]);
+    watch(result, () => { step.value = 0; derivationIndex.value = 0; });
 
     function load(index: number | null): void {
       const example = index === null ? null : examples[index];
@@ -101,15 +104,27 @@ export const ContextFreeGrammar = defineComponent({
         errors.length ? h('p', { id: 'cfg-row-error-' + row.id, class: 'cfg-warning cfg-row-error' }, [...new Set(errors.map(issue => issue.message))].join(' ')) : null
       ]);
     }
+    function derivationPicker() {
+      const tested = result.value;
+      if (!tested?.derivations.length) return null;
+      const count = tested.derivations.length;
+      return h('div', { class: 'cfg-field' }, [
+        h('p', { class: 'cfg-muted' }, count > 1 ? 'Multiple derivations · ' + (tested.exhaustive ? '' : 'at least ') + count + ' found' : tested.exhaustive ? 'One derivation' : 'One derivation found; others may exist.'),
+        h('select', { class: 'cfg-input', 'aria-label': 'Select derivation', value: String(derivationIndex.value), disabled: count === 1,
+          onChange: (e: Event) => { derivationIndex.value = Number((e.target as HTMLSelectElement).value); step.value = 0; } },
+          tested.derivations.map((_, i) => h('option', { value: String(i), key: i }, 'Derivation ' + (i + 1))))
+      ]);
+    }
     function testCard() {
       const tested = result.value;
-      const steps = tested?.steps ?? [];
+      const steps = selectedDerivation.value?.steps ?? [];
       const status = tested?.status ?? 'invalid';
       return card('Test word', [
         h('input', { class: 'cfg-input cfg-word', value: word.value, maxlength: 128, placeholder: 'Λ', spellcheck: false, 'aria-label': 'Word to test',
           onInput: (event: Event) => { word.value = (event.target as HTMLInputElement).value; } }),
         h('p', { class: ['cfg-test-status', status === 'accepted' ? 'cfg-valid' : status === 'rejected' ? 'cfg-warning' : 'cfg-muted'], role: 'status' },
           tested?.message ?? 'Resolve grammar errors first.'),
+        derivationPicker(),
         h('div', { class: 'cfg-trace-controls' }, [
           button('↺', () => { step.value = 0; }, !steps.length || step.value === 0, { title: 'Reset derivation', 'aria-label': 'Reset derivation' }),
           button('←', () => { step.value--; }, step.value === 0, { title: 'Previous step', 'aria-label': 'Previous step' }),
@@ -120,7 +135,7 @@ export const ContextFreeGrammar = defineComponent({
           h('code', currentStep.value?.form ?? '—'),
           h('p', { class: 'cfg-muted' }, currentStep.value?.production || 'Leftmost derivation')
         ]),
-        tested?.truncated ? h('p', { class: 'cfg-muted' }, 'Accepted; the displayed derivation reached its display limit.') : null,
+        selectedDerivation.value?.truncated ? h('p', { class: 'cfg-muted' }, 'Accepted; the displayed derivation reached its display limit.') : null,
         steps.length ? h('ol', { class: 'cfg-derivation', 'aria-label': 'Leftmost derivation' }, steps.map((item, index) =>
           h('li', { key: index }, [h('button', { type: 'button', class: ['cfg-derivation-step', step.value === index && 'cfg-step-active'],
             'aria-current': step.value === index ? 'step' : undefined, onClick: () => { step.value = index; } }, [
@@ -142,6 +157,9 @@ export const ContextFreeGrammar = defineComponent({
     function renderPopup() {
       if (!popup.value) return null;
       const validation = popup.value === 'validation';
+      if (popup.value === 'tree') return h(PopupDialog, { title: 'Derivation tree', headingId: 'cfg-tree-heading', width: 1000, onClose: () => { popup.value = null; } }, {
+        default: () => h('div', { class: 'cfg-dialog-body' }, [derivationPicker(), selectedDerivation.value ? renderTree(selectedDerivation.value.tree) : h('p', 'Test an accepted word to display its tree.')])
+      });
       return h(PopupDialog, { title: validation ? 'Grammar validation' : 'Replace grammar?', headingId: 'cfg-dialog-heading', width: 440,
         onClose: () => { popup.value = null; } }, { default: () => h('div', { class: 'cfg-dialog-body' }, validation ? [
           ...(validated.value.issues.length ? validated.value.issues.map((issue, index) => h('div', { class: 'cfg-issue-row', key: index }, [
@@ -159,6 +177,7 @@ export const ContextFreeGrammar = defineComponent({
         card('Productions', [
           h('div', { class: 'cfg-toolbar' }, [
             h('span', { class: 'cfg-muted' }, rows.value.length + ' rows · ' + (validated.value.grammar?.productions.length ?? '—') + ' distinct alternatives'),
+            button('Tree', () => { popup.value = 'tree'; }, !selectedDerivation.value, { title: 'Preview selected derivation tree' }),
             button(validated.value.issues.length ? '⚠ Check grammar' : '✓ Valid', () => { popup.value = 'validation'; }, false,
               { class: ['cfg-button', 'cfg-validation', validated.value.issues.length ? 'cfg-warning' : 'cfg-valid'] })
           ]),

@@ -78,3 +78,10 @@
 @media (max-width: 850px) { .cfg-workspace { grid-template-columns: minmax(0, 1fr); } .cfg-sidebar { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; } }
 @media (max-width: 480px) { .cfg-workspace { padding-inline: 10px; } .cfg-symbols { grid-template-columns: 1fr; } .cfg-production-fields { grid-template-columns: 42px 18px minmax(0, 1fr) 30px 30px; gap: 4px; } .cfg-card { padding: 10px; } }
 @media (prefers-reduced-motion: reduce) { .cfg-input, .cfg-button, .cfg-production, .cfg-derivation-step { transition: none; } }
+
+.cfg-tree-scroll { overflow: auto; max-height: 65vh; min-width: 0; text-align: center; background: var(--colorNeutralBackground2, Canvas); border-radius: 6px; }
+.cfg-tree-scroll svg { display: block; margin-inline: auto; max-width: none; }
+.cfg-tree-edge { stroke: var(--colorNeutralForeground3, GrayText); stroke-width: 1.5; }
+.cfg-tree-variable { fill: var(--colorBrandBackground2, ButtonFace); stroke: var(--colorBrandStroke1, Highlight); }
+.cfg-tree-terminal { fill: var(--colorNeutralBackground1, Canvas); stroke: var(--colorNeutralStroke1, GrayText); }
+.cfg-tree-symbol { fill: var(--colorNeutralForeground1, CanvasText); font-size: 13px; font-family: monospace; }
