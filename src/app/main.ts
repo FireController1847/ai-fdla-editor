@@ -1,7 +1,8 @@
 import { createApp } from 'vue';
-import { initializeFluent } from '../core/fluent.ts';
+import { initializeTheme } from './theme.ts';
 import { App } from './App.ts';
 import '../styles/index.css';
+import '../styles/theme.css';
 
-initializeFluent();
+initializeTheme();
 createApp(App).mount('#app');

@@ -1,0 +1,36 @@
+/* Theme controls use the active Fluent palette, like the editor workspaces. */
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+.theme-picker {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--colorNeutralForeground2, CanvasText);
+  font-size: 13px;
+}
+
+.theme-picker select {
+  min-width: 88px;
+  padding: 6px 8px;
+  border: 1px solid var(--colorNeutralStroke1, GrayText);
+  border-radius: 4px;
+  color: var(--colorNeutralForeground1, CanvasText);
+  background: var(--colorNeutralBackground1, Canvas);
+  font: inherit;
+  cursor: pointer;
+}
+
+.theme-picker select:hover {
+  background: var(--colorNeutralBackground1Hover, ButtonFace);
+}
+
+.theme-picker select:focus-visible {
+  outline: 2px solid var(--colorBrandStroke1, Highlight);
+  outline-offset: 2px;
+}
+
+@media (max-width: 380px) {
+  .theme-picker > span { display: none; }
+}

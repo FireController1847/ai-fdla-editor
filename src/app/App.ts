@@ -1,5 +1,6 @@
 import { defineComponent, h, ref } from 'vue';
 import { features } from '../features/feature-registry.ts';
+import { ThemePicker } from './theme-picker.ts';
 import type { FeatureId } from '../features/feature-definitions.ts';
 
 const appIconUrl = new URL('../assets/app-icon.webp', import.meta.url).href;
@@ -58,7 +59,8 @@ export const App = defineComponent({
     return () => h('div', { class: 'app-shell' }, [
       h('header', { class: 'app-header' }, [
         h('img', { class: 'app-icon', src: appIconUrl, alt: '', width: 32, height: 32 }),
-        h('h1', 'FDLA Editor')
+        h('h1', 'FDLA Editor'),
+        h(ThemePicker)
       ]),
       h('nav', { class: 'app-navigation', 'aria-label': 'Formal language applications' }, [
         h('div', { class: 'app-tab-list', role: 'tablist', 'aria-label': 'Applications' },
