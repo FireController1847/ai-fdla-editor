@@ -83,3 +83,5 @@
 .cfg-tree-variable { fill: var(--colorBrandBackground2, ButtonFace); stroke: var(--colorBrandStroke1, Highlight); }
 .cfg-tree-terminal { fill: var(--colorNeutralBackground1, Canvas); stroke: var(--colorNeutralStroke1, GrayText); }
 .cfg-tree-symbol { fill: var(--colorNeutralForeground1, CanvasText); font-size: 13px; font-family: monospace; }
+
+.cfg-add { justify-self:start; color:var(--colorBrandForeground1, Highlight); }

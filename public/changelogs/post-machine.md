@@ -1,5 +1,9 @@
 # Post Machine
 
+## v0.4.1
+
+- **Examples:** Center built-in layouts on the logical grid and fit the full graph, including routed labels, on initial display or replacement.
+
 ## v0.4.0
 
 - **Examples:** Add aⁿbⁿaⁿ using queue rotations and distinct work markers.

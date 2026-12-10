@@ -1,6 +1,6 @@
-import { graphDiagnostics, alphabetIssue, labelIssue, normalizeWord, replaceTransitions, GRID, WIDTH, HEIGHT, addState, freePosition, type GraphMachine, type GraphRules, type Point, type GraphTrace } from '../../components/graph/model.ts';
+import { centerExample, graphDiagnostics, alphabetIssue, labelIssue, normalizeWord, replaceTransitions, GRID, WIDTH, HEIGHT, addState, freePosition, type GraphMachine, type GraphRules, type Point, type GraphTrace } from '../../components/graph/model.ts';
 export function exampleMachine(): GraphMachine {
-  return {
+  return centerExample({
     alphabet: ['a', 'b'], starts: [0], nextId: 2,
     states: [{ id: 0, name: 'q0', x: 600, y: 480, final: false },
       { id: 1, name: 'q1', x: 840, y: 480, final: true }],
@@ -8,7 +8,7 @@ export function exampleMachine(): GraphMachine {
       { from: 0, to: 1, symbol: 'a' }, { from: 0, to: 0, symbol: 'b' },
       { from: 1, to: 1, symbol: 'a' }, { from: 1, to: 0, symbol: 'b' }
     ]
-  };
+  });
 }
 export function targetFor(machine: GraphMachine, from: number, symbol: string): number | null {
   return machine.transitions.find(t => t.from === from && t.symbol === symbol)?.to ?? null;

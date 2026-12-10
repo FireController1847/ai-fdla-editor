@@ -1,5 +1,9 @@
 # Context-Free Grammar
 
+## v0.6.2
+
+- **Polish:** Keep the inline Add production button below production rows instead of the sidebar control.
+
 ## v0.6.1
 
 - **Polish:** Keep one Add production control in Tools; Enter remains a shortcut.

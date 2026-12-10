@@ -35,3 +35,13 @@ as a derived snapshot, not a separate editable declaration.
 PDA uses the shared GraphCanvas with instruction-specific labels, subtitles,
 branch rendering, and context menu options. Its model and configuration
 simulation are separate from FA/TG rules and graph document persistence.
+
+Built-in graph examples are translated as a whole onto the logical grid
+center, preserving relative positions and spacing. Initial display and graph
+replacement fit and center the bounding geometry, including node outlines,
+start arrows, curve control points and label boxes. Center graph restores
+this fit. Manual panning, zooming, and diagnostic focus disable resize
+refitting until a graph is replaced or explicitly centered. Fit respects
+the existing 25–100% automatic zoom range; unusually narrow viewports or
+very long labels may require manual navigation. Imported positions are not
+rewritten.

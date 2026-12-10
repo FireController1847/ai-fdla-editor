@@ -1,5 +1,5 @@
 import { instructionName } from '../../components/machines/instruction-name.ts';
-import { addState, removeState, type GraphMachine, type GraphDiagnostic, type State, type Point, type Transition } from '../../components/graph/model.ts';
+import { centerExample, addState, removeState, type GraphMachine, type GraphDiagnostic, type State, type Point, type Transition } from '../../components/graph/model.ts';
 
 export type Mode = 'pda' | 'dpda' | '2pda';
 export type Operation = 'START' | 'READ' | 'POP' | 'PUSH' | 'ACCEPT' | 'REJECT';
@@ -162,5 +162,5 @@ export function examplePda(mode: Mode): PdaMachine {
   ];
   for (const [op, x, y] of specs) place(machine, { x, y }, op);
   for (const [from, to, label] of [[0,1,''],[1,2,'a'],[2,1,''],[1,3,'b'],[3,4,'X'],[4,3,'b'],[1,5,BLANK],[4,5,BLANK],[5,6,BLANK]] as [number,number,string][]) connect(machine, mode, from, to, label);
-  return machine;
+  return centerExample(machine);
 }

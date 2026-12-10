@@ -1,5 +1,9 @@
 # Turing Machine
 
+## v0.3.1
+
+- **Examples:** Center built-in layouts on the logical grid and fit the full graph, including routed labels, on initial display or replacement.
+
 ## v0.3.0
 
 - **Examples:** Add aⁿbⁿaⁿ using distinct work markers for all three blocks.

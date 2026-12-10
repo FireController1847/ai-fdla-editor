@@ -1,5 +1,9 @@
 # Regular Expression
 
+## v0.4.0
+
+- **Alphabet:** Infer literal letters and digits from expression text; remove alphabet declaration controls and support null-only expressions.
+
 ## v0.3.0
 
 - **Layout:** Rebuild using shared collapsible sidebars, tools and workspace on the left, expression/tree center, overview and testing on the right; add validation and expanded tree dialogs.

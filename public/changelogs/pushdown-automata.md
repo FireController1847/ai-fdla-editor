@@ -1,5 +1,9 @@
 # Pushdown Automata
 
+## v0.5.1
+
+- **Examples:** Center built-in layouts on the logical grid and fit the full graph, including routed labels, on initial display or replacement.
+
 ## v0.5.0
 
 - **Execution:** Add manual branching and backtracking for PDA and two-stack PDA alongside automatic membership search, using the same transition kernel.

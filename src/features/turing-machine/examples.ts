@@ -1,3 +1,4 @@
+import { centerExample } from '../../components/graph/model.ts';
 import { BLANK, emptyTuring, place, connect, type Operation, type Direction, type TuringMachineModel } from './model.ts';
 import type { ExampleOption } from '../../components/workspace/workspace-dialog.ts';
 interface Example extends ExampleOption { word: string; excluded: string[]; create: () => TuringMachineModel }
@@ -9,7 +10,7 @@ function build(ops: Operation[], edges: Edge[]): TuringMachineModel {
     const error = connect(g,from,to,read,write,move);
     if (error) throw new Error(error);
   }
-  return g;
+  return centerExample(g);
 }
 export const turingExamples: Example[] = [
   { name:'Append a unary symbol', description:'Scan right, then replace the first blank with a.', word:'aaa', excluded:[],

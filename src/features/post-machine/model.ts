@@ -1,5 +1,5 @@
 import { instructionName } from '../../components/machines/instruction-name.ts';
-import { addState, removeState, type GraphMachine, type GraphDiagnostic, type State, type Point, type Transition } from '../../components/graph/model.ts';
+import { centerExample, addState, removeState, type GraphMachine, type GraphDiagnostic, type State, type Point, type Transition } from '../../components/graph/model.ts';
 
 export type Operation = 'START' | 'READ' | 'ADD' | 'ACCEPT' | 'REJECT';
 export const OPERATIONS: readonly Operation[] = ['START', 'READ', 'ADD', 'ACCEPT', 'REJECT'];
@@ -129,5 +129,5 @@ export function examplePost(): PostMachineModel {
   ];
   for (const [op,x,y] of specs) place(machine, { x,y }, op);
   for (const [from,to,label] of [[0,1,''],[1,2,'a'],[2,1,'a'],[1,3,BLANK],[2,4,BLANK]] as [number,number,string][]) connect(machine, from,to,label);
-  return machine;
+  return centerExample(machine);
 }

@@ -1,3 +1,4 @@
+import { centerExample } from '../../components/graph/model.ts';
 import { BLANK, examplePda, emptyPda, place, connect, sync, type Mode, type Operation } from './model.ts';
 import type { ExampleOption } from '../../components/workspace/workspace-dialog.ts';
 import type { PdaMachine } from './model.ts';
@@ -8,7 +9,7 @@ function build(mode: Mode, ops: Operation[], edges: [number,number,string][], se
   for (const i of second) g.states[i].stack = 2;
   sync(g);
   for (const [from,to,label] of edges) { const error = connect(g,mode,from,to,label); if (error) throw new Error(error); }
-  return g;
+  return centerExample(g);
 }
 export function pdaExamples(mode: Mode): Example[] {
   const items: Example[] = [

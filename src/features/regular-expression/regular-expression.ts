@@ -1,5 +1,5 @@
 import { computed, defineComponent, h, nextTick, ref } from 'vue';
-import { EMPTY_WORD, parseAlphabet, parseExpression, type Expression } from './expression.ts';
+import { EMPTY_WORD, inferAlphabet, parseExpression, type Expression } from './expression.ts';
 import { accepts, compileExpression, enumerate } from './matcher.ts';
 import { renderExpressionTree } from './expression-tree.ts';
 import { WorkspaceDialog } from '../../components/workspace/workspace-dialog.ts';
@@ -7,12 +7,8 @@ import { PopupDialog } from '../../components/popup-dialog.ts';
 import '../../components/graph/graph.css';
 import './regular-expression.css';
 
-const examples = [
-  { label: 'Ends in a', source: '(a+b)*a' },
-  { label: 'Contains aa', source: '(a+b)*aa(a+b)*' },
-  { label: 'Alternating ab pairs', source: '(ab)*' },
-  { label: 'Null word or ab', source: 'Λ+ab' }
-];
+import { examples } from './examples.ts';
+
 
 interface TestWord { id: number; word: string }
 
@@ -21,7 +17,6 @@ export const RegularExpression = defineComponent({
   setup() {
     const popup = ref<'example' | 'new' | 'validation' | 'tree' | null>(null);
     const leftCollapsed = ref(false), rightCollapsed = ref(false);
-    const alphabetText = ref('ab');
     const source = ref('(a+b)*a');
     const editor = ref<HTMLTextAreaElement | null>(null);
     const selection = { start: source.value.length, end: source.value.length };
@@ -32,11 +27,11 @@ export const RegularExpression = defineComponent({
     let nextTestId = 5;
     const maxLength = ref(3);
     const alphabet = computed(() => {
-      try { return { symbols: parseAlphabet(alphabetText.value), error: '' }; }
+      try { return { symbols: inferAlphabet(source.value), error: '' }; }
       catch (error) { return { symbols: [], error: error instanceof Error ? error.message : String(error) }; }
     });
     const parsed = computed(() => {
-      if (alphabet.value.error) return { tree: null, error: 'Resolve the alphabet first.' };
+      if (alphabet.value.error) return { tree: null, error: alphabet.value.error };
       try { return { tree: parseExpression(source.value, alphabet.value.symbols), error: '' }; }
       catch (error) { return { tree: null, error: error instanceof Error ? error.message : String(error) }; }
     });
@@ -69,7 +64,6 @@ export const RegularExpression = defineComponent({
       else focusSelection(start + inserted.length);
     }
     function chooseExample(value: string): void {
-      alphabetText.value = 'ab';
       source.value = value;
       focusSelection(value.length);
     }
@@ -80,7 +74,7 @@ export const RegularExpression = defineComponent({
       if (!machine.value) return { label: 'Not evaluated', style: 'neutral' };
       const actual = word === 'Λ' || word === 'ʌ' ? '' : word;
       if (Array.from(actual).some(symbol => !alphabet.value.symbols.includes(symbol))) {
-        return { label: 'Outside alphabet', style: 'neutral' };
+        return { label: 'Rejected · outside alphabet', style: 'rejected' };
       }
       return accepts(machine.value, actual)
         ? { label: 'Accepted', style: 'accepted' }
@@ -115,24 +109,18 @@ export const RegularExpression = defineComponent({
       }, { default: () => h('div', { class: ['graph-dialog-body', action === 'tree' && 're-dialog-tree'] },
         action === 'tree' ? [h('p', { class: 'graph-muted' }, 'Select a node to highlight its subexpression.'), tree(true)] :
         [h('p', { class: parsed.value.error ? 'graph-warning' : 'graph-valid' }, alphabet.value.error || parsed.value.error || 'All structural checks pass.'),
-          parsed.value.error ? button(alphabet.value.error ? 'Edit alphabet' : 'Edit expression', () => {
+          parsed.value.error ? button('Edit expression', () => {
             popup.value = null;
-            if (alphabet.value.error) { leftCollapsed.value = false; void nextTick(() => document.getElementById('re-alphabet')?.focus()); }
-            else focusSelection(selection.start, selection.end);
+            focusSelection(selection.start, selection.end);
           }) : null]) });
     }
     return () => h('div', { class: ['graph-workspace', 're-workspace', leftCollapsed.value && 'graph-left-collapsed', rightCollapsed.value && 'graph-right-collapsed'] }, [
       h('aside', { class: 'graph-sidebar graph-left', inert: leftCollapsed.value, 'aria-hidden': leftCollapsed.value, 'aria-label': 'Expression tools and workspace' }, [
         h('section', { class: 'graph-card' }, [
           h('h3', 'Tools'),
-          h('label', { for: 're-alphabet' }, 'Alphabet (Σ)'),
-          h('input', { id: 're-alphabet', class: 'graph-input', value: alphabetText.value, maxlength: 64, spellcheck: false,
-            'aria-describedby': 're-alphabet-help re-alphabet-error', 'aria-invalid': !!alphabet.value.error,
-            onInput: (event: Event) => { alphabetText.value = (event.target as HTMLInputElement).value; } }),
-          h('p', { id: 're-alphabet-help', class: 'graph-muted' }, 'Individual letters or digits.'),
-          h('p', { id: 're-alphabet-error', class: 'graph-warning re-error', role: 'status' }, alphabet.value.error),
-          h('div', { class: 're-palette', role: 'group', 'aria-label': 'Alphabet symbols' },
-            alphabet.value.symbols.map(symbol => button(symbol, () => insert(symbol), false, { title: 'Insert ' + symbol }))),
+          h('p', { class: 'graph-muted' }, 'Type new letters or digits directly into the expression.'),
+          alphabet.value.symbols.length ? h('div', { class: 're-palette', role: 'group', 'aria-label': 'Inferred alphabet symbols' },
+            alphabet.value.symbols.map(symbol => button(symbol, () => insert(symbol), false, { title: 'Insert ' + symbol }))) : null,
           h('div', { class: 're-operator-list', role: 'group', 'aria-label': 'Expression operators' }, [
             button('Λ  Null word', () => insert(EMPTY_WORD)),
             button('+  Union', () => insert('+')),
@@ -179,7 +167,7 @@ export const RegularExpression = defineComponent({
       h('aside', { class: 'graph-sidebar graph-right', inert: rightCollapsed.value, 'aria-hidden': rightCollapsed.value, 'aria-label': 'Expression details and tests' }, [
         h('section', { class: 'graph-card' }, [
           h('h3', 'Expression overview'),
-          h('p', { class: 'graph-muted' }, 'Σ = ' + (alphabet.value.symbols.join(', ') || '∅')),
+          h('p', { class: 'graph-muted' }, 'Inferred Σ = ' + (alphabet.value.error ? '—' : alphabet.value.symbols.join(', ') || '∅')),
           h('p', { class: parsed.value.error ? 'graph-warning' : 'graph-valid' }, parsed.value.error ? 'Check expression' : '✓ Valid')
         ]),
         h('section', { class: 'graph-card', 'aria-labelledby': 're-test-heading' }, [

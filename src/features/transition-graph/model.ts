@@ -1,7 +1,7 @@
-import { graphDiagnostics, alphabetIssue, labelIssue, replaceTransitions, emptyGraph, normalizeWord, type GraphMachine, type GraphRules, type GraphTrace } from '../../components/graph/model.ts';
+import { centerExample, graphDiagnostics, alphabetIssue, labelIssue, replaceTransitions, emptyGraph, normalizeWord, type GraphMachine, type GraphRules, type GraphTrace } from '../../components/graph/model.ts';
 
 export function exampleGraph(): GraphMachine {
-  return {
+  return centerExample({
     ...emptyGraph(), alphabet: ['a', 'b'], starts: [0], nextId: 3,
     states: [
       { id: 0, name: 'q0', x: 480, y: 480, final: false },
@@ -14,7 +14,7 @@ export function exampleGraph(): GraphMachine {
       { from: 0, to: 1, symbol: '' },
       { from: 1, to: 2, symbol: 'ab' }
     ]
-  };
+  });
 }
 export function issues(machine: GraphMachine): string[] {
   return graphDiagnostics(machine, 'tg').map(issue => issue.message);

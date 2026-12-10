@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.14.1
+
+- **Examples:** Center built-in layouts on the logical grid and fit the full graph, including routed labels, on initial display or replacement.
+
 ## v0.14.0
 
 - **Examples:** Add EVEN-EVEN over a,b (both counts even, including the null word).

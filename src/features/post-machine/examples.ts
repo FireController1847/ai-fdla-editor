@@ -1,3 +1,4 @@
+import { centerExample } from '../../components/graph/model.ts';
 import { BLANK, examplePost, emptyPost, place, connect, type Operation, type PostMachineModel } from './model.ts';
 import type { ExampleOption } from '../../components/workspace/workspace-dialog.ts';
 interface Example extends ExampleOption { word: string; excluded: string[]; create: () => PostMachineModel }
@@ -5,7 +6,7 @@ function build(ops: Operation[], edges: [number,number,string][]): PostMachineMo
   const g = emptyPost();
   ops.forEach((op,i)=>place(g,{x:288+(i%4)*240,y:240+Math.floor(i/4)*240},op));
   for(const [from,to,label] of edges) { const error=connect(g,from,to,label); if(error) throw new Error(error); }
-  return g;
+  return centerExample(g);
 }
 // First rotate the input once, marking trailing a as C. Each subsequent
 // rotation consumes exactly one a, b and C; M marks the end of a round.
@@ -31,7 +32,7 @@ function equalThreeBlocks(): PostMachineModel {
     [14,15,'C'],[15,14,''],[14,8,'M']
   ];
   for(const [from,to,label] of edges) { const error=connect(g,from,to,label); if(error)throw new Error(error); }
-  return g;
+  return centerExample(g);
 }
 export const postExamples: Example[] = [
   { name:'aⁿbⁿaⁿ — Equal three blocks', description:'Mark the trailing a block, then rotate the FIFO store and consume one of each block per round.', word:'aabbaa', excluded:['M','C'], create:equalThreeBlocks },

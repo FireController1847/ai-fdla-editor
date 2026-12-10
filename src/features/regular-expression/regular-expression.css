@@ -6,7 +6,6 @@
 .re-palette, .re-word-list { display:flex; flex-wrap:wrap; gap:5px; }
 .re-operator-list { display:grid; gap:5px; }
 .re-operator-list .graph-button { text-align:left; }
-.re-error:empty { display:none; }
 .re-structure { display:grid; gap:8px; min-width:0; padding-top:12px; border-top:1px solid var(--colorNeutralStroke2, GrayText); }
 .re-tree-scroll { overflow:auto; max-height:420px; min-width:0; padding:12px; border-radius:5px; background:var(--colorNeutralBackground2, Canvas); }
 .re-tree-scroll > .re-tree { width:max-content; min-width:100%; }

@@ -2,6 +2,7 @@ import { computed, defineComponent, h, nextTick, onMounted, onBeforeUnmount, ref
 import { GRID, WIDTH, HEIGHT, RADIUS, displayLabel, type Point, type State, type GraphMachine, type GraphDiagnostic, type GraphTarget } from './model.ts';
 import { routeEdges } from './routing.ts';
 import { NODE_DIMENSIONS, type NodeShape, type ShapeResolver } from './node-shape.ts';
+import { fitGraph } from './camera.ts';
 import { useDialog } from '../use-dialog.ts';
 const MIN_ZOOM = 25;
 const MAX_ZOOM = 300;
@@ -231,7 +232,9 @@ export const GraphCanvas = defineComponent({
           event.clientY < bounds.top || event.clientY > bounds.bottom) target.close();
     }
     const size = ref({ width: 1, height: 1 });
-    const center = ref(graphCenter());
+    const routes = computed(() => routeEdges(props.machine, props.stateShape));
+    const center = ref({ x: WIDTH / 2, y: HEIGHT / 2 });
+    let autoFit = true;
     const panning = ref(false);
     const view = computed(() => {
       const width = size.value.width / (zoom.value / 100);
@@ -240,18 +243,14 @@ export const GraphCanvas = defineComponent({
     });
     let observer: ResizeObserver | undefined;
 
-    function graphCenter(): Point {
-      const states = props.machine.states;
-      if (!states.length) return { x: WIDTH / 2, y: HEIGHT / 2 };
-      return {
-        x: (Math.min(...states.map(s => s.x)) + Math.max(...states.map(s => s.x))) / 2,
-        y: (Math.min(...states.map(s => s.y)) + Math.max(...states.map(s => s.y))) / 2
-      };
+    function recenter(): void {
+      autoFit = true;
+      const fit = fitGraph(props.machine, routes.value, size.value, props.stateShape, props.edgeLabel);
+      center.value = fit.center;
+      if (size.value.width > 1 && size.value.height > 1) zoom.value = fit.zoom;
     }
-
-    function recenter(): void { center.value = graphCenter(); }
     watch(() => props.machine, () => { closeMenu(); recenter(); });
-    watch(() => props.focusRequest, request => { if (request) center.value = { ...request }; });
+    watch(() => props.focusRequest, request => { if (request) { autoFit = false; center.value = { ...request }; } });
     onMounted(() => {
       document.addEventListener('pointerdown', outsideMenu, true);
       const element = viewport.value;
@@ -262,6 +261,7 @@ export const GraphCanvas = defineComponent({
         // useful dimensions until this canvas becomes visible again.
         if (rect && rect.width > 0 && rect.height > 0) {
           size.value = { width: rect.width, height: rect.height };
+          if (autoFit) recenter();
         }
       });
       observer.observe(element);
@@ -272,6 +272,7 @@ export const GraphCanvas = defineComponent({
     });
 
     function setZoom(value: number): void {
+      autoFit = false;
       zoom.value = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(value / ZOOM_STEP) * ZOOM_STEP));
     }
 
@@ -281,7 +282,6 @@ export const GraphCanvas = defineComponent({
         'aria-label': description, disabled, onClick: () => setZoom(value)
       }, label);
     }
-    const routes = computed(() => routeEdges(props.machine, props.stateShape));
     let drag: { id: number; pointer: number; origin: Point; state: Point; moved: boolean; capture: Element } | null = null;
     let pan: { pointer: number; client: Point; center: Point; moved: boolean } | null = null;
     let suppressClick = false;
@@ -348,6 +348,7 @@ export const GraphCanvas = defineComponent({
         if (Math.hypot(dx, dy) > 4) pan.moved = true;
         if (pan.moved) {
           const scale = zoom.value / 100;
+          autoFit = false;
           center.value = { x: pan.center.x - dx / scale, y: pan.center.y - dy / scale };
         }
         return;
@@ -412,7 +413,7 @@ export const GraphCanvas = defineComponent({
         h('output', { class: 'graph-zoom-value', 'aria-live': 'polite' }, zoom.value + '%'),
         zoomButton('Reset', 'Reset graph zoom to 100%', 100, zoom.value === 100),
         h('button', { type: 'button', class: 'graph-button graph-zoom-button', onClick: recenter,
-          title: 'Center the viewport on the automaton' }, 'Center graph'),
+          title: 'Fit and center the entire graph' }, 'Center graph'),
         maximized.value ? h('button', {
           type: 'button', class: ['graph-button', 'graph-validation-button', props.diagnostics.length ? 'graph-warning' : 'graph-valid'],
           onClick: props.onCheck, title: 'Show graph validation'

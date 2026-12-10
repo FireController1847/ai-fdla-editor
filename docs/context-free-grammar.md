@@ -38,10 +38,10 @@ is independent of FA/TG and saved locally through IndexedDB; JSON Save/Load
 preserves raw production rows including unfinished ones; normal-form transformations, grammar conversion
 are not included in this first release.
 
-The workspace follows the shared three-column layout: tools, workspace and
-grammar analysis on the left, vertical productions in the center, and inferred
+The workspace follows the shared three-column layout: workspace and grammar analysis on the left, vertical productions in the center, and inferred
 symbols and derivation testing on the right. Sidebars can be collapsed.
 The aⁿbⁿ example uses S → aSb, Λ (n ≥ 0).
 
-Add production is available once in the left Tools card. Enter in a
-production's right-hand field remains a shortcut.
+Add production is available once, directly below the production rows.
+Enter in a production's right-hand field remains a shortcut. The left
+sidebar contains Workspace and grammar analysis.

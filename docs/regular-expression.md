@@ -8,8 +8,9 @@ word; ʌ is accepted as an alternate input spelling. The editor does not
 implement programming-regex character classes, anchors, wildcards, or
 quantifiers. Empty expression text is invalid, not the null word.
 
-Alphabet symbols are individual Unicode letters/digits, excluding the
-reserved null-word symbols. The alphabet, expression length, number of test
+The alphabet is inferred directly from literal Unicode letters/digits,
+excluding the reserved null-word symbols; no declaration is required. A
+null-only expression has an empty alphabet. The alphabet size, expression length, number of test
 words and language preview have practical interface limits; these do not
 restrict the mathematical definition of regular languages.
 
@@ -21,9 +22,9 @@ results); a truncated preview is explicitly marked. The syntax tree is
 not a transition graph. The alphabet and workspace data are in-memory
 only and remain mounted across application tab switches.
 
-The shared three-column workspace places the alphabet and operators, New
+The shared three-column workspace places inferred symbol shortcuts and operators, New
 and Example on the left, the expression and selectable syntax tree in the
-center, and the overview, word tests and bounded language preview on the
+center, and the inferred alphabet overview, word tests and bounded language preview on the
 right. Both sidebars collapse. The center header opens the validation and
 larger tree dialogs. New clears the expression after confirmation; RE remains
 in memory only, with no Save/Load or autosave.

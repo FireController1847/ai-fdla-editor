@@ -59,6 +59,16 @@ export function removeState(machine: GraphMachine, id: number): void {
   machine.starts = machine.starts.filter(start => start !== id);
   if (!machine.starts.length && machine.states.length) machine.starts = [machine.states[0].id];
 }
+/** Translate an example as a whole, retaining grid alignment and spacing. */
+export function centerExample<T extends GraphMachine>(machine: T): T {
+  if (!machine.states.length) return machine;
+  const minX = Math.min(...machine.states.map(s => s.x)), maxX = Math.max(...machine.states.map(s => s.x));
+  const minY = Math.min(...machine.states.map(s => s.y)), maxY = Math.max(...machine.states.map(s => s.y));
+  const dx = Math.round((WIDTH - minX - maxX) / (2 * GRID)) * GRID;
+  const dy = Math.round((HEIGHT - minY - maxY) / (2 * GRID)) * GRID;
+  for (const s of machine.states) { s.x += dx; s.y += dy; }
+  return machine;
+}
 export function emptyGraph(): GraphMachine {
   return { alphabet: [], states: [], starts: [], transitions: [], nextId: 0 };
 }

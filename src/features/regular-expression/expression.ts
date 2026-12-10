@@ -25,9 +25,17 @@ export function parseAlphabet(source: string): string[] {
   return symbols;
 }
 
+// Infer literal symbols directly from the expression, excluding operators
+// and the null word. A null-only expression has an empty alphabet.
+export function inferAlphabet(source: string): string[] {
+  const symbols = [...new Set(Array.from(source).filter(s => /^[\p{L}\p{N}]$/u.test(s) && !nullSymbols.has(s)))].sort();
+  if (symbols.length > 16) throw new Error('Use at most 16 alphabet symbols in this workspace.');
+  return symbols;
+}
+
 interface Token { value: string; start: number; end: number }
 
-export function parseExpression(source: string, alphabet: readonly string[]): Expression {
+export function parseExpression(source: string, alphabet: readonly string[] = inferAlphabet(source)): Expression {
   if (source.length > MAX_EXPRESSION_LENGTH) throw new Error('Expression exceeds the 512-character workspace limit.');
   const tokens: Token[] = [];
   let offset = 0;

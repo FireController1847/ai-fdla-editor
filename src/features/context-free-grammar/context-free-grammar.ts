@@ -10,13 +10,8 @@ import { renderTree } from './tree-preview.ts';
 import '../../components/graph/graph.css';
 import './context-free-grammar.css';
 
-const examples = [
-  { name: 'Simple productions', rows: [['S', 'A, a'], ['A', 'a']], word: 'a' },
-  { name: 'aⁿbⁿ — Equal a and b blocks', rows: [['S', 'aSb, Λ']], word: 'aabb' },
-  { name: 'One or more a (left recursion)', rows: [['S', 'Sa, a']], word: 'aaaaaaa' },
-  { name: 'Ambiguous grammar', rows: [['S', 'SS, a']], word: 'aaa' },
-  { name: 'Unit and null productions', rows: [['S', 'AB'], ['A', 'aA, Λ'], ['B', 'b']], word: 'aab' }
-];
+import { examples } from './examples.ts';
+
 
 export const ContextFreeGrammar = defineComponent({
   name: 'ContextFreeGrammar',
@@ -175,7 +170,6 @@ export const ContextFreeGrammar = defineComponent({
 
     return () => !draft.ready.value ? h('p', { role:'status' }, 'Restoring local grammar…') : h('div', { class: ['graph-workspace','cfg-workspace',leftCollapsed.value && 'graph-left-collapsed',rightCollapsed.value && 'graph-right-collapsed'] }, [
       h('aside', { class: 'graph-sidebar graph-left cfg-sidebar', inert: leftCollapsed.value, 'aria-hidden': leftCollapsed.value, 'aria-label': 'Grammar tools and workspace' }, [
-        card('Tools', [button('+ Add production',addRow,rows.value.length >= MAX_ROWS), h('p',{class:'cfg-muted'},'Enter adds another row. Λ inserts the null word.')]),
         card('Workspace', [button('New',()=>{popup.value='new';}),button('Save',saveFile),button('Load',()=>{popup.value='load';}),button('Example',()=>{popup.value='example';}),h('p',{role:'status',class:draft.status.value==='error'?'cfg-warning':'cfg-muted'},draft.status.value==='error'?draft.error.value:draft.status.value==='saving'?'Saving locally…':'✓ Saved locally')]),
         analysisCard()
       ]),
@@ -187,6 +181,7 @@ export const ContextFreeGrammar = defineComponent({
           ]),
           h('p', { class: 'cfg-muted' }, 'S starts the grammar. Uppercase letters are nonterminals; other letters and digits are terminals. Commas separate alternatives; use Λ for the empty word.'),
           h('div', { class: 'cfg-production-list' }, rows.value.map(productionRow)),
+          button('+ Add production', addRow, rows.value.length >= MAX_ROWS, { class: 'cfg-button cfg-add' }),
           h('p', { class: 'cfg-muted', role: 'status' }, message.value || 'Enter adds another production row.')
         ])
       ]),
