@@ -57,7 +57,7 @@ The Regular Expression and Finite Automata applications are available as initial
 | **Post Machine** | Explore computation through queue-based READ and ADD operations. |
 | **Turing Machine** | Explore tape-based computation, state transitions, and the limits of what machines can decide. |
 
-The site remembers the most recently selected application tab in local browser storage when available. The header offers System, Light, and Dark themes. System follows the operating system automatically; explicit choices are saved locally and restored when you return. The interface uses Fluent 2 Web Components and a shared visual language so the applications feel related while leaving room for their different interaction models.
+The header displays the active application's name and version beside the FDLA Editor title. The site remembers the most recently selected application tab in local browser storage when available. The header offers System, Light, and Dark themes. System follows the operating system automatically; explicit choices are saved locally and restored when you return. The interface uses Fluent 2 Web Components and a shared visual language so the applications feel related while leaving room for their different interaction models.
 
 ## Try it
 

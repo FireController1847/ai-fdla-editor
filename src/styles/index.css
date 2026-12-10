@@ -38,10 +38,59 @@ body {
   object-fit: contain;
 }
 
-.app-header h1 {
+.app-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
   margin: 0;
   font-size: 20px;
+  line-height: 1.35;
   font-weight: 600;
+}
+
+.app-title-brand { flex: none; white-space: nowrap; }
+
+.app-title-context {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--colorNeutralForeground2, CanvasText);
+}
+
+.app-title-dot {
+  font-size: 21px;
+  line-height: 1;
+  font-weight: 400;
+  color: var(--colorNeutralForeground3, GrayText);
+}
+
+.app-title-feature { overflow-wrap: anywhere; }
+
+.app-title .app-version {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid var(--colorNeutralStroke2, GrayText);
+  border-radius: 5px;
+  background: var(--colorNeutralBackground3, Canvas);
+  color: var(--colorNeutralForeground2, CanvasText);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 650px) {
+  .app-header { flex-wrap: wrap; padding: 10px 12px; }
+  .app-title { flex: 1 1 180px; }
+  .app-title-context { font-size: 14px; }
+  .app-title-brand { font-size: 18px; }
 }
 
 .app-workspace {
@@ -107,30 +156,12 @@ body {
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  padding-top: 16px;
 }
 
 .app-workspace {
   display: flex;
   flex-direction: column;
-}
-
-.app-panel-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-  padding: 20px;
-}
-
-.app-panel-heading h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.app-version {
-  color: var(--colorNeutralForeground3, GrayText);
-  font-size: 12px;
 }
 
 .feature-workspace {

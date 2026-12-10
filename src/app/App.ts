@@ -1,4 +1,4 @@
-import { defineComponent, h, ref } from 'vue';
+import { computed, defineComponent, h, ref } from 'vue';
 import { features } from '../features/feature-registry.ts';
 import { ThemePicker } from './theme-picker.ts';
 import type { FeatureId } from '../features/feature-definitions.ts';
@@ -23,6 +23,7 @@ export const App = defineComponent({
   name: 'App',
   setup() {
     const activeId = ref<FeatureId>(restoreActiveTab());
+    const activeFeature = computed(() => features.find(feature => feature.id === activeId.value));
 
     function activate(id: FeatureId): void {
       activeId.value = id;
@@ -59,7 +60,14 @@ export const App = defineComponent({
     return () => h('div', { class: 'app-shell' }, [
       h('header', { class: 'app-header' }, [
         h('img', { class: 'app-icon', src: appIconUrl, alt: '', width: 32, height: 32 }),
-        h('h1', 'FDLA Editor'),
+        h('h1', { class: 'app-title' }, [
+          h('span', { class: 'app-title-brand' }, 'FDLA Editor'),
+          activeFeature.value ? h('span', { class: 'app-title-context' }, [
+            h('span', { class: 'app-title-dot', 'aria-hidden': 'true' }, '·'),
+            h('span', { class: 'app-title-feature' }, activeFeature.value.label),
+            h('span', { class: 'app-version', title: 'Application version' }, 'v' + activeFeature.value.version)
+          ]) : null
+        ]),
         h(ThemePicker)
       ]),
       h('nav', { class: 'app-navigation', 'aria-label': 'Formal language applications' }, [
@@ -88,10 +96,6 @@ export const App = defineComponent({
           hidden: activeId.value !== feature.id,
           class: 'app-panel'
         }, [
-          h('div', { class: 'app-panel-heading' }, [
-            h('h2', feature.label),
-            h('span', { class: 'app-version', title: 'Application version' }, `v${feature.version}`)
-          ]),
           h(feature.component)
         ]))
       )
