@@ -12,7 +12,7 @@ export default (_env: unknown, argv: { mode?: Configuration['mode'] }): Configur
 
   return {
     context: root,
-    entry: { app: './src/app/app.ts' },
+    entry: { app: './src/app/main.ts' },
     target: ['web', 'es2022'],
     output: {
       path: fileURLToPath(new URL('dist/', import.meta.url)),
