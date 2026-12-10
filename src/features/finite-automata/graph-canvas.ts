@@ -1,6 +1,10 @@
-import { computed, defineComponent, h, ref, type PropType } from 'vue';
+import { computed, defineComponent, h, nextTick, ref, type PropType } from 'vue';
 import { GRID, WIDTH, HEIGHT, RADIUS, type Point, type State, type Automaton } from './model.ts';
 import { routeEdges } from './routing.ts';
+const MIN_ZOOM = 25;
+const MAX_ZOOM = 300;
+const ZOOM_STEP = 25;
+
 export type Tool = 'select' | 'state' | 'final' | 'connect';
 export type Selection = { kind: 'state'; id: number } | { kind: 'edge'; from: number; to: number } | null;
 export const GraphCanvas = defineComponent({
@@ -18,6 +22,35 @@ export const GraphCanvas = defineComponent({
   },
   setup(props) {
     const svg = ref<SVGSVGElement | null>(null);
+    const viewport = ref<HTMLDivElement | null>(null);
+    const zoom = ref(100);
+
+    function setZoom(value: number): void {
+      const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(value / ZOOM_STEP) * ZOOM_STEP));
+      if (next === zoom.value) return;
+      const element = viewport.value;
+      const scale = zoom.value / 100;
+      // Preserve the visible center in logical graph coordinates, where
+      // possible. Browser scroll bounds handle canvases smaller than the viewport.
+      const center = element ? {
+        x: (element.scrollLeft + Math.min(element.clientWidth, WIDTH * scale) / 2) / scale,
+        y: (element.scrollTop + Math.min(element.clientHeight, HEIGHT * scale) / 2) / scale
+      } : null;
+      zoom.value = next;
+      void nextTick(() => {
+        if (!element || !center || zoom.value !== next) return;
+        const newScale = next / 100;
+        element.scrollLeft = center.x * newScale - Math.min(element.clientWidth, WIDTH * newScale) / 2;
+        element.scrollTop = center.y * newScale - Math.min(element.clientHeight, HEIGHT * newScale) / 2;
+      });
+    }
+
+    function zoomButton(label: string, description: string, value: number, disabled = false) {
+      return h('button', {
+        type: 'button', class: 'fa-button fa-zoom-button', title: description,
+        'aria-label': description, disabled, onClick: () => setZoom(value)
+      }, label);
+    }
     const routes = computed(() => routeEdges(props.machine));
     let drag: { id: number; pointer: number; origin: Point; state: Point; moved: boolean } | null = null;
     let suppressClick = false;
@@ -62,9 +95,24 @@ export const GraphCanvas = defineComponent({
       props.onState(state.id);
       props.onMove(state.id, { x: state.x + offset.x, y: state.y + offset.y });
     }
-    return () => h('div', { class: 'fa-canvas-scroll' }, [
+    return () => h('div', { class: 'fa-canvas-view' }, [
+      h('div', { class: 'fa-zoom-toolbar', role: 'group', 'aria-label': 'Graph zoom' }, [
+        h('span', { class: 'fa-muted' }, 'Zoom'),
+        zoomButton('−', 'Zoom out', zoom.value - ZOOM_STEP, zoom.value <= MIN_ZOOM),
+        h('input', {
+          class: 'fa-zoom-slider', type: 'range', min: MIN_ZOOM, max: MAX_ZOOM,
+          step: ZOOM_STEP, value: zoom.value, 'aria-label': 'Graph zoom',
+          'aria-valuetext': zoom.value + '%',
+          onInput: (event: Event) => setZoom(Number((event.target as HTMLInputElement).value))
+        }),
+        zoomButton('+', 'Zoom in', zoom.value + ZOOM_STEP, zoom.value >= MAX_ZOOM),
+        h('output', { class: 'fa-zoom-value', 'aria-live': 'polite' }, zoom.value + '%'),
+        zoomButton('Reset', 'Reset graph zoom to 100%', 100, zoom.value === 100)
+      ]),
+      h('div', { ref: viewport, class: 'fa-canvas-scroll' }, [
       h('svg', {
-        ref: svg, class: ['fa-canvas', 'fa-tool-' + props.tool], width: WIDTH, height: HEIGHT,
+        ref: svg, class: ['fa-canvas', 'fa-tool-' + props.tool],
+        width: WIDTH * zoom.value / 100, height: HEIGHT * zoom.value / 100,
         viewBox: '0 0 ' + WIDTH + ' ' + HEIGHT,
         'aria-label': 'Finite automaton graph. Select states with Tab and Enter; move with arrow keys.',
         onPointerdown: () => { suppressClick = false; },
@@ -120,6 +168,7 @@ export const GraphCanvas = defineComponent({
             start || state.final ? h('text', { y: 19, class: 'fa-state-sign', 'text-anchor': 'middle' }, (start ? '−' : '') + (state.final ? '+' : '')) : null
           ]);
         })
+      ])
       ])
     ]);
   }

@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.3.0
+
+- **Canvas:** Added independent 25–300% graph zoom with a slider, increment buttons, and a 100% reset. Grid dots, states, arrows, and text scale together while sidebars and tables remain unchanged.
+
 ## v0.2.0
 
 - **Editor:** Added a three-pane visual workspace with a dotted snap grid, draggable states, transition tools, and automatic arrow routing.

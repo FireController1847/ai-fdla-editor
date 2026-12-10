@@ -44,7 +44,18 @@
   border: 1px solid var(--colorNeutralStroke2, GrayText);
   background: var(--colorNeutralBackground1, Canvas);
 }
-.fa-canvas { display: block; user-select: none; }
+.fa-canvas-view { min-width: 0; }
+.fa-zoom-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 6px 12px;
+  background: var(--colorNeutralBackground2, Canvas);
+  border: 1px solid var(--colorNeutralStroke2, GrayText);
+  border-bottom: 0;
+}
+.fa-zoom-button { min-width: 30px; padding: 4px 8px; }
+.fa-zoom-slider { flex: 0 1 128px; width: 128px; min-width: 64px; accent-color: var(--colorBrandBackground, Highlight); }
+.fa-zoom-value { min-width: 42px; font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.fa-canvas { display: block; max-width: none; max-height: none; user-select: none; }
 .fa-grid-dot { fill: var(--colorNeutralForeground3, GrayText); opacity: .35; }
 .fa-tool-state, .fa-tool-final, .fa-tool-connect { cursor: crosshair; }
 .fa-state { cursor: pointer; touch-action: none; outline: none; }
