@@ -1,5 +1,10 @@
 # Finite Automata
 
+## v0.9.0
+
+- **Workspace:** Move component properties, alphabet editing, and transition tables into shared on-demand dialogs. Simplify the persistent tools and testing panels.
+- **Foundation:** Share graph canvas, routing, model geometry, context actions and workspace rendering with Transition Graph without relaxing deterministic FA rules.
+
 ## v0.8.0
 
 - **Canvas:** Added context-sensitive right-click menus for states, connections, and the background, with deletion, start/final designation, individual transition removal, placement, and view controls.

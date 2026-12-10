@@ -45,13 +45,13 @@ FDLA Editor is a lightweight learning project built around the ideas taught in f
 
 Rather than treating every model as the same kind of editor, each application has its own workspace and independent version. The tabs follow the progression from regular languages through context-free languages to general computation.
 
-The Regular Expression and Finite Automata applications are available as initial working editors. The other five applications currently have their own starter workspaces. The table below describes the current editors and what the remaining applications are intended to support as development progresses.
+The Regular Expression, Finite Automata and Transition Graph applications are available as initial working editors. The other four applications currently have their own starter workspaces. The table below describes the current editors and what the remaining applications are intended to support as development progresses.
 
 | Application | What it is for |
 | --- | --- |
 | **Regular Expression** | Build alphabet-aware regular expressions with a course notation palette, syntax validation, a selectable expression tree, whole-word membership testing, and bounded language previews. |
 | **Finite Automata** | Construct deterministic finite-state machines visually on a dotted snap grid, edit transition tables, validate completeness, and trace input strings. |
-| **Transition Graph** | Work with nondeterministic transitions, string-labeled edges, and null transitions. |
+| **Transition Graph** | Visually construct nondeterministic transition graphs with multiple start states, word-labeled and null transitions, and test input membership with accepting-path traces. |
 | **Context-Free Grammar** | Explore production rules, derivations, and the structure of context-free languages. |
 | **Pushdown Automata** | Explore stack-based computation, including deterministic and two-stack variants. |
 | **Post Machine** | Explore computation through queue-based READ and ADD operations. |

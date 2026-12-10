@@ -1,5 +1,10 @@
 # Transition Graph
 
+## v0.2.0
+
+- **Editor:** Added a visual transition graph workspace using the shared graph infrastructure, with multiple start states, nondeterministic edges, word labels and null transitions.
+- **Testing:** Evaluate word membership by configuration reachability, including null cycles, and step through one accepting path when available.
+
 ## v0.1.0
 
 - **Foundation:** Added an independently versioned application workspace and navigation tab.

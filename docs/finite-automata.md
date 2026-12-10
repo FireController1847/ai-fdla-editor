@@ -16,17 +16,18 @@ the property inspector/table explicitly replaces a destination.
 
 Use the left tools to place a state/final state or select a transition
 symbol and click its source and destination (twice on one state for a loop).
-Select mode supports dragging and keyboard movement. The right inspector
-edits the selected item and global alphabet and traces a complete word.
-The graph header provides independent Show/Hide tools and properties buttons.
+Select mode supports dragging and keyboard movement. Component properties,
+alphabet editing, and the editable transition table are on-demand dialogs
+using PopupDialog. The right sidebar is limited to the alphabet summary,
+validation, and compact word testing. The graph header provides independent
+Show/Hide tools and tests buttons.
 Collapsing a sidebar frees its space without resetting graph zoom, selection,
 or test state; both can be restored at any time.
 Right-click a state to edit its properties, set start/final status, or delete
 it and its incident transitions. Right-click an arrow to open properties,
 remove an individual symbol, or delete the entire connection. Right-click
 the background to add a state or final state at the clicked position, center
-the graph, or reset zoom. Menus work in the maximized canvas; Properties
-restores the inline workspace and opens the inspector. Escape or an outside
+the graph, or reset zoom. Menus work in the maximized canvas; Properties opens a dialog over the graph. Escape or an outside
 click dismisses the menu. Focused states and arrows also support Shift+F10
 or the keyboard context-menu key.
 The class's minus and plus markers are shown alongside conventional start

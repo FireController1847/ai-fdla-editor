@@ -1,3 +1,4 @@
-import { createEmptyWorkspace } from '../../components/empty-workspace.ts';
+import { createGraphWorkspace } from '../../components/graph/graph-workspace.ts';
+import { tgRules } from './model.ts';
 
-export const TransitionGraph = createEmptyWorkspace('TransitionGraph');
+export const TransitionGraph = createGraphWorkspace('TransitionGraph', tgRules);

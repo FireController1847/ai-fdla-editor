@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue';
 
 export interface DialogLifecycleOptions {
+  autoOpen?: boolean;
   modal?: boolean | (() => boolean);
   onDeactivate?: () => void;
 }
@@ -12,13 +13,15 @@ export function useDialog(options: DialogLifecycleOptions = {}) {
     if (dialog.value?.open) dialog.value.close();
   }
 
-  onMounted(() => {
+  function open() {
     const element = dialog.value;
-    if (!element) return;
+    if (!element || element.open) return;
     const modal = typeof options.modal === 'function' ? options.modal() : options.modal ?? true;
     if (modal) element.showModal();
     else element.show();
-  });
+  }
+
+  onMounted(() => { if (options.autoOpen !== false) open(); });
 
   onBeforeUnmount(close);
   onDeactivated(() => {
@@ -26,5 +29,5 @@ export function useDialog(options: DialogLifecycleOptions = {}) {
     options.onDeactivate?.();
   });
 
-  return { dialog, close };
+  return { dialog, open, close };
 }

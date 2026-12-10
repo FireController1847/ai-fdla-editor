@@ -1,0 +1,28 @@
+# Transition Graph workspace
+
+The September 8 course definition permits one or more start states, zero
+or more final states, and nondeterministic edges labeled by finite words
+over the alphabet, including the null word Λ. There is no total-transition
+requirement. A word is accepted if some path from a start to a final state
+consumes the entire word; a missing path rejects it.
+
+The editor shares the FA graph canvas, routing, tools, context menus,
+panning, zooming, maximization, and popup dialogs. It does not share FA's
+deterministic transition constraints. Enter a word (or Λ, ʌ, or an empty
+label) in the transition tool, then click source and destination. Repeated
+labels may lead to different destinations. Identical edges are deduplicated.
+Right-click a state to add or remove its start designation; the last start
+cannot be removed while states remain. Right-click edges to edit labels
+or remove them. Properties and the transition list are on-demand dialogs.
+
+Membership searches configurations (state, consumed input length) with
+breadth-first reachability. Revisiting a configuration is unnecessary,
+so null cycles terminate. An accepted input exposes one shortest path by
+edge count; a rejected input displays that no accepting path exists.
+This is not a visualization of every nondeterministic branch.
+
+Practical limits: 64 states, 16 alphabet symbols (letters/digits), 64
+symbols per transition label, 512 characters per test word, a 1440 × 960
+logical grid with 24-unit snapping. These are interface limits rather
+than mathematical restrictions. No generalized regex-labeled edges,
+model conversion, persistent graph storage, or undo/redo in this pass.

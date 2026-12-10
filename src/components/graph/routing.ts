@@ -1,4 +1,4 @@
-import { RADIUS, WIDTH, HEIGHT, type Automaton, type Point, type State } from './model.ts';
+import { RADIUS, WIDTH, HEIGHT, type GraphMachine, type Point, type State } from './model.ts';
 export interface RoutedEdge {
   from: number; to: number; symbols: string[]; path: string; label: Point;
 }
@@ -54,7 +54,7 @@ function loop(state: State, states: State[]): { path: string; label: Point } {
   }
   return best!;
 }
-export function routeEdges(machine: Automaton): RoutedEdge[] {
+export function routeEdges(machine: GraphMachine): RoutedEdge[] {
   const groups = new Map<string, { from: number; to: number; symbols: string[] }>();
   for (const t of machine.transitions) {
     const key = t.from + ':' + t.to;
@@ -69,7 +69,7 @@ export function routeEdges(machine: Automaton): RoutedEdge[] {
     if (!a || !b) continue;
     const geometry = a.id === b.id ? loop(a, machine.states) :
       between(a, b, machine.states, groups.has(b.id + ':' + a.id));
-    result.push({ ...group, symbols: machine.alphabet.filter(s => group.symbols.includes(s)), ...geometry });
+    result.push({ ...group, symbols: [...new Set(group.symbols)].sort((a, b) => a.localeCompare(b)), ...geometry });
   }
   return result;
 }

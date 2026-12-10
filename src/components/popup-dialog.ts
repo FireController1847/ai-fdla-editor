@@ -7,12 +7,12 @@ export const PopupDialog = defineComponent({
     title: { type: String, required: true },
     headingId: { type: String, required: true },
     width: { type: Number, default: 440 },
-    returnFocus: { type: Object as PropType<HTMLElement | null>, default: null },
+    returnFocus: { type: Object as PropType<HTMLElement | SVGElement | null>, default: null },
   },
   emits: { close: () => true },
   setup(props, { emit, slots }) {
     const focusTarget = props.returnFocus
-      ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      ?? (document.activeElement instanceof HTMLElement || document.activeElement instanceof SVGElement ? document.activeElement : null);
     const { dialog } = useDialog();
 
     onBeforeUnmount(() => {
