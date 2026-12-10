@@ -111,10 +111,34 @@ export const GraphCanvas = defineComponent({
     let pan: { pointer: number; client: Point; center: Point; moved: boolean } | null = null;
     let suppressClick = false;
 
+    function isBackground(target: EventTarget | null): boolean {
+      return !(target instanceof Element && target.closest('.fa-state, .fa-edge'));
+    }
+
+    function wheelZoom(event: WheelEvent): void {
+      if (!isBackground(event.target) || event.ctrlKey || event.metaKey || !event.deltaY) return;
+      event.preventDefault();
+      if (drag || pan) return;
+      const previous = zoom.value;
+      const bounds = svg.value?.getBoundingClientRect();
+      setZoom(previous + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP));
+      if (zoom.value === previous || !bounds || !bounds.width || !bounds.height) return;
+      // Anchor the zoom to the pointer using the current logical camera.
+      // Use normalized screen coordinates rather than the SVG's potentially
+      // not-yet-rendered transform when wheel events arrive in quick succession.
+      const offsetX = (event.clientX - bounds.left) / bounds.width - .5;
+      const offsetY = (event.clientY - bounds.top) / bounds.height - .5;
+      const delta = 100 / previous - 100 / zoom.value;
+      center.value = {
+        x: center.value.x + offsetX * size.value.width * delta,
+        y: center.value.y + offsetY * size.value.height * delta
+      };
+    }
+
     function beginBackground(event: PointerEvent): void {
       if (event.button !== 0 || !event.isPrimary || drag || pan) return;
       suppressClick = false;
-      if (event.target instanceof Element && event.target.closest('.fa-state, .fa-edge')) return;
+      if (!isBackground(event.target)) return;
       pan = { pointer: event.pointerId, client: { x: event.clientX, y: event.clientY },
         center: { ...center.value }, moved: false };
       panning.value = true;
@@ -219,7 +243,8 @@ export const GraphCanvas = defineComponent({
         width: '100%', height: '100%',
         viewBox: [view.value.x, view.value.y, view.value.width, view.value.height].join(' '),
         preserveAspectRatio: 'none',
-        'aria-label': 'Finite automaton graph. Drag the background to pan. Select states with Tab and Enter; move with arrow keys.',
+        'aria-label': 'Finite automaton graph. Drag the background to pan; scroll over the background to zoom. Select states with Tab and Enter; move with arrow keys.',
+        onWheel: wheelZoom,
         onPointerdown: beginBackground,
         onPointermove: move, onPointerup: finish, onPointercancel: finish, onLostpointercapture: finish
       }, [

@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.7.0
+
+- **Canvas:** Use a hand cursor on the idle background and the move cursor only while pressing it. Scroll over the background to zoom in 25% steps around the pointer.
+
 ## v0.6.0
 
 - **Canvas:** Added an animated maximized graph view with a dimmed backdrop, keyboard-accessible restore controls, and preserved camera and zoom state.

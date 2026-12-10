@@ -92,11 +92,9 @@ body:has(.fa-maximized-dialog[open]) { overflow: hidden; }
 .fa-zoom-button { min-width: 30px; padding: 4px 8px; }
 .fa-zoom-slider { flex: 0 1 128px; width: 128px; min-width: 64px; accent-color: var(--colorBrandBackground, Highlight); }
 .fa-zoom-value { min-width: 42px; font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
-.fa-canvas { display: block; width: 100%; height: 100%; user-select: none; touch-action: none; cursor: move; }
+.fa-canvas { display: block; width: 100%; height: 100%; user-select: none; touch-action: none; cursor: pointer; }
 .fa-grid-background { stroke: var(--colorNeutralStroke2, GrayText); stroke-width: .8; }
-.fa-canvas.fa-panning, .fa-canvas.fa-panning * { cursor: move; }
 .fa-grid-dot { fill: var(--colorNeutralForeground3, GrayText); opacity: .35; }
-.fa-tool-state, .fa-tool-final, .fa-tool-connect { cursor: crosshair; }
 .fa-state { cursor: pointer; touch-action: none; outline: none; }
 .fa-tool-select .fa-state { cursor: grab; }
 .fa-tool-select .fa-state:active { cursor: grabbing; }
@@ -112,6 +110,7 @@ body:has(.fa-maximized-dialog[open]) { overflow: hidden; }
 .fa-arrow-normal { fill: var(--colorNeutralForeground2, CanvasText); }
 .fa-arrow-selected { fill: var(--colorBrandStroke1, Highlight); }
 .fa-edge { cursor: pointer; outline: none; }
+.fa-canvas.fa-panning, .fa-canvas.fa-panning * { cursor: move; }
 .fa-edge-hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; }
 .fa-edge-label-bg { fill: var(--colorNeutralBackground1, Canvas); stroke: var(--colorNeutralStroke2, GrayText); stroke-width: .6; }
 .fa-edge-label { font-size: 13px; }
