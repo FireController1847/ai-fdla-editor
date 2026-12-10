@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, onMounted, onBeforeUnmount, ref, watch, type PropType } from 'vue';
+import { computed, defineComponent, h, nextTick, onMounted, onBeforeUnmount, ref, Teleport, watch, type PropType } from 'vue';
 import { GRID, WIDTH, HEIGHT, RADIUS, type Point, type State, type Automaton } from './model.ts';
 import { routeEdges } from './routing.ts';
 const MIN_ZOOM = 25;
@@ -24,6 +24,42 @@ export const GraphCanvas = defineComponent({
     const svg = ref<SVGSVGElement | null>(null);
     const viewport = ref<HTMLDivElement | null>(null);
     const zoom = ref(100);
+    const frame = ref<HTMLDivElement | null>(null);
+    const dialog = ref<HTMLDialogElement | null>(null);
+    const maximizeButton = ref<HTMLButtonElement | null>(null);
+    const maximized = ref(false);
+    const placeholderHeight = ref(0);
+
+    async function toggleMaximized(): Promise<void> {
+      if (maximized.value) {
+        dialog.value?.close();
+        return;
+      }
+      const target = dialog.value;
+      if (!target || !frame.value) return;
+      placeholderHeight.value = frame.value.getBoundingClientRect().height;
+      maximized.value = true;
+      await nextTick();
+      try {
+        target.showModal();
+        maximizeButton.value?.focus({ preventScroll: true });
+      } catch {
+        restoreInline();
+      }
+    }
+
+    function restoreInline(): void {
+      maximized.value = false;
+      void nextTick(() => maximizeButton.value?.focus({ preventScroll: true }));
+    }
+
+    function backdropClick(event: MouseEvent): void {
+      const target = dialog.value;
+      if (!target || event.target !== target) return;
+      const bounds = target.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) target.close();
+    }
     const size = ref({ width: 1, height: 1 });
     const center = ref(graphCenter());
     const panning = ref(false);
@@ -148,7 +184,7 @@ export const GraphCanvas = defineComponent({
       props.onState(state.id);
       props.onMove(state.id, { x: state.x + offset.x, y: state.y + offset.y });
     }
-    return () => h('div', { class: 'fa-canvas-view' }, [
+    const renderCanvas = () => h('div', { class: 'fa-canvas-view' }, [
       h('div', { class: 'fa-zoom-toolbar', role: 'group', 'aria-label': 'Graph zoom' }, [
         h('span', { class: 'fa-muted' }, 'Zoom'),
         zoomButton('−', 'Zoom out', zoom.value - ZOOM_STEP, zoom.value <= MIN_ZOOM),
@@ -162,7 +198,20 @@ export const GraphCanvas = defineComponent({
         h('output', { class: 'fa-zoom-value', 'aria-live': 'polite' }, zoom.value + '%'),
         zoomButton('Reset', 'Reset graph zoom to 100%', 100, zoom.value === 100),
         h('button', { type: 'button', class: 'fa-button fa-zoom-button', onClick: recenter,
-          title: 'Center the viewport on the automaton' }, 'Center graph')
+          title: 'Center the viewport on the automaton' }, 'Center graph'),
+        h('button', {
+          ref: maximizeButton, type: 'button', class: 'fa-button fa-zoom-button fa-maximize-button',
+          title: maximized.value ? 'Restore graph (Esc)' : 'Maximize graph',
+          'aria-label': maximized.value ? 'Restore graph' : 'Maximize graph',
+          'aria-expanded': maximized.value, 'aria-haspopup': 'dialog',
+          onClick: () => { void toggleMaximized(); }
+        }, [h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none',
+          stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round',
+          'stroke-linejoin': 'round', 'aria-hidden': 'true' }, [
+          h('path', { d: maximized.value
+            ? 'M4 4l7 7m-6 0h6V5M20 20l-7-7m6 0h-6v6'
+            : 'M14 10l7-7m-6 0h6v6M10 14l-7 7m0-6v6h6' })
+        ])])
       ]),
       h('div', { ref: viewport, class: 'fa-canvas-scroll' }, [
       h('svg', {
@@ -222,6 +271,20 @@ export const GraphCanvas = defineComponent({
         })
       ])
       ])
+    ]);
+
+    // Move the existing canvas DOM into the browser's modal top layer.
+    // Keeping one canvas preserves camera, pointer handlers and ResizeObserver.
+    return () => h('div', {
+      ref: frame, class: 'fa-canvas-frame',
+      style: maximized.value ? { minHeight: placeholderHeight.value + 'px' } : undefined
+    }, [
+      h('dialog', {
+        ref: dialog, id: 'fa-maximized-dialog', class: 'fa-maximized-dialog',
+        'aria-label': 'Maximized finite automata graph',
+        onClose: restoreInline, onClick: backdropClick
+      }),
+      h(Teleport, { to: '#fa-maximized-dialog', disabled: !maximized.value }, [renderCanvas()])
     ]);
   }
 });

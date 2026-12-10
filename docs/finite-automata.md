@@ -34,7 +34,11 @@ The canvas uses
 24-unit snapping. Its independent zoom toolbar provides 25–300% scaling
 in 25% increments, with a slider, increment buttons, and a 100% reset.
 The entire SVG, including text, dots, arrows and hit targets, scales uniformly;
-sidebars and the transition table do not scale. Zoom retains the viewport
+sidebars and the transition table do not scale. The diagonal-arrow button at
+the right of the zoom toolbar opens the same canvas in an in-page modal with
+a dim backdrop and a 12-pixel margin. The opening animation respects reduced
+motion preferences. Restore with the button, Escape, or a backdrop click;
+zoom, camera position, tool, selection, and machine remain unchanged. Zoom retains the viewport
 center, and inverse SVG coordinate mapping keeps
 placement and dragging aligned with the original grid. States
 stay separated by at least 96 pixels. Routing groups symbols with the same

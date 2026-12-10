@@ -53,7 +53,35 @@
   border: 1px solid var(--colorNeutralStroke2, GrayText);
   background: var(--colorNeutralBackground1, Canvas);
 }
-.fa-canvas-view { min-width: 0; }
+.fa-canvas-frame, .fa-canvas-view { min-width: 0; }
+.fa-maximize-button { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; }
+.fa-maximized-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: calc(100% - 24px);
+  height: calc(100% - 24px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--colorNeutralStroke1, GrayText);
+  border-radius: 10px;
+  color: var(--colorNeutralForeground1, CanvasText);
+  background: var(--colorNeutralBackground1, Canvas);
+  box-shadow: 0 12px 48px rgb(0 0 0 / .3);
+}
+.fa-maximized-dialog[open] { animation: fa-maximize-in 180ms cubic-bezier(.2, .75, .3, 1) both; }
+.fa-maximized-dialog::backdrop { background: rgb(0 0 0 / .52); animation: fa-backdrop-in 180ms ease-out both; }
+.fa-maximized-dialog .fa-canvas-view { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.fa-maximized-dialog .fa-zoom-toolbar { flex: none; border: 0; border-bottom: 1px solid var(--colorNeutralStroke2, GrayText); }
+.fa-maximized-dialog .fa-canvas-scroll { flex: 1; min-height: 0; height: auto; border: 0; }
+body:has(.fa-maximized-dialog[open]) { overflow: hidden; }
+@keyframes fa-maximize-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+@keyframes fa-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .fa-maximized-dialog[open], .fa-maximized-dialog::backdrop { animation: none; }
+}
 .fa-zoom-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 6px 12px;

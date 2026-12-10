@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.6.0
+
+- **Canvas:** Added an animated maximized graph view with a dimmed backdrop, keyboard-accessible restore controls, and preserved camera and zoom state.
+
 ## v0.5.0
 
 - **Canvas:** Center the automaton initially and on new/load, with a Center graph control and direct background drag panning at any zoom. State placement and snapping retain logical coordinates.

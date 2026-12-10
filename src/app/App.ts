@@ -4,13 +4,30 @@ import type { FeatureId } from '../features/feature-definitions.ts';
 
 const appIconUrl = new URL('../assets/app-icon.webp', import.meta.url).href;
 
+const ACTIVE_TAB_KEY = 'fdla-editor.ui.active-tab.v1';
+
+function restoreActiveTab(): FeatureId {
+  try {
+    const saved = window.localStorage.getItem(ACTIVE_TAB_KEY);
+    return features.find(feature => feature.id === saved)?.id ?? 'regular-expression';
+  } catch {
+    return 'regular-expression';
+  }
+}
+
 const tabId = (id: FeatureId): string => `feature-tab-${id}`;
 const panelId = (id: FeatureId): string => `feature-panel-${id}`;
 
 export const App = defineComponent({
   name: 'App',
   setup() {
-    const activeId = ref<FeatureId>('regular-expression');
+    const activeId = ref<FeatureId>(restoreActiveTab());
+
+    function activate(id: FeatureId): void {
+      activeId.value = id;
+      try { window.localStorage.setItem(ACTIVE_TAB_KEY, id); }
+      catch { /* Navigation still works when browser storage is unavailable. */ }
+    }
 
     function onTabKeydown(event: KeyboardEvent, index: number): void {
       let nextIndex: number;
@@ -34,7 +51,7 @@ export const App = defineComponent({
       const next = features[nextIndex];
       if (!next) return;
       event.preventDefault();
-      activeId.value = next.id;
+      activate(next.id);
       document.getElementById(tabId(next.id))?.focus();
     }
 
@@ -54,7 +71,7 @@ export const App = defineComponent({
             'aria-selected': activeId.value === feature.id,
             'aria-controls': panelId(feature.id),
             tabindex: activeId.value === feature.id ? 0 : -1,
-            onClick: () => { activeId.value = feature.id; },
+            onClick: () => activate(feature.id),
             onKeydown: (event: KeyboardEvent) => onTabKeydown(event, index)
           }, feature.label))
         )
