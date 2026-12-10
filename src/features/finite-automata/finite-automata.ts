@@ -1,5 +1,5 @@
 import { computed, defineComponent, h, ref, watch } from 'vue';
-import { GraphCanvas, type Selection, type Tool } from './graph-canvas.ts';
+import { GraphCanvas, type ContextAction, type Selection, type Tool } from './graph-canvas.ts';
 import { GRID, WIDTH, HEIGHT, addState, completeWithSink, emptyMachine, exampleMachine, freePosition, issues,
   missingTransitions, parseAlphabet, removeState, setTransition, snap, targetFor, trace,
   type Point } from './model.ts';
@@ -68,8 +68,8 @@ export const FiniteAutomata = defineComponent({
       chooseTool('select');
       selection.value = { kind: 'edge', from, to };
     }
-    function place(point: Point): void {
-      const state = addState(machine.value, point, tool.value === 'final');
+    function place(point: Point, final = tool.value === 'final'): void {
+      const state = addState(machine.value, point, final);
       if (!state) { message.value = 'Choose an open grid position; at most 64 states are supported.'; return; }
       selection.value = { kind: 'state', id: state.id };
       message.value = '';
@@ -125,6 +125,44 @@ export const FiniteAutomata = defineComponent({
       selection.value = null;
       connectFrom.value = null;
       message.value = '';
+    }
+    function onContextAction(action: ContextAction): void {
+      // Context actions address the clicked item directly, not the current tool.
+      chooseTool('select');
+      switch (action.kind) {
+        case 'properties':
+          selection.value = action.target;
+          rightCollapsed.value = false;
+          break;
+        case 'delete':
+          selection.value = action.target;
+          deleteSelection();
+          break;
+        case 'start':
+          if (machine.value.states.some(s => s.id === action.id)) {
+            machine.value.start = action.id;
+            selection.value = { kind: 'state', id: action.id };
+          }
+          break;
+        case 'toggle-final': {
+          const state = machine.value.states.find(s => s.id === action.id);
+          if (state) {
+            state.final = !state.final;
+            selection.value = { kind: 'state', id: state.id };
+          }
+          break;
+        }
+        case 'remove-symbol':
+          if (targetFor(machine.value, action.from, action.symbol) === action.to) {
+            setTransition(machine.value, action.from, action.symbol, null);
+          }
+          selection.value = machine.value.transitions.some(t => t.from === action.from && t.to === action.to)
+            ? { kind: 'edge', from: action.from, to: action.to } : null;
+          break;
+        case 'add':
+          place(action.point, action.final);
+          break;
+      }
     }
     function rename(id: number, value: string, input: HTMLInputElement): void {
       const state = machine.value.states.find(s => s.id === id);
@@ -237,7 +275,7 @@ export const FiniteAutomata = defineComponent({
         h(GraphCanvas, {
           machine: machine.value, tool: tool.value, selection: selection.value,
           connectFrom: connectFrom.value, traceState: activeState.value,
-          onState, onEdge, onBackground, onMove
+          onState, onEdge, onBackground, onMove, onContextAction
         }),
         h('div', { class: 'fa-canvas-footer', role: 'status' }, message.value || '− start · + final · arrows consume exactly one alphabet symbol'),
         h('section', { class: 'fa-card fa-table-card' }, [

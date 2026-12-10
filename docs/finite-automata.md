@@ -21,6 +21,14 @@ edits the selected item and global alphabet and traces a complete word.
 The graph header provides independent Show/Hide tools and properties buttons.
 Collapsing a sidebar frees its space without resetting graph zoom, selection,
 or test state; both can be restored at any time.
+Right-click a state to edit its properties, set start/final status, or delete
+it and its incident transitions. Right-click an arrow to open properties,
+remove an individual symbol, or delete the entire connection. Right-click
+the background to add a state or final state at the clicked position, center
+the graph, or reset zoom. Menus work in the maximized canvas; Properties
+restores the inline workspace and opens the inspector. Escape or an outside
+click dismisses the menu. Focused states and arrows also support Shift+F10
+or the keyboard context-menu key.
 The class's minus and plus markers are shown alongside conventional start
 arrows and final rings.
 

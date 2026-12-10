@@ -7,6 +7,15 @@ const ZOOM_STEP = 25;
 
 export type Tool = 'select' | 'state' | 'final' | 'connect';
 export type Selection = { kind: 'state'; id: number } | { kind: 'edge'; from: number; to: number } | null;
+export type ContextAction =
+  | { kind: 'properties' | 'delete'; target: NonNullable<Selection> }
+  | { kind: 'start' | 'toggle-final'; id: number }
+  | { kind: 'remove-symbol'; from: number; to: number; symbol: string }
+  | { kind: 'add'; point: Point; final: boolean };
+
+interface MenuItem { label: string; run: () => void; danger?: boolean; disabled?: boolean }
+interface GraphMenu { x: number; y: number; heading: string; items: MenuItem[] }
+
 export const GraphCanvas = defineComponent({
   name: 'FaGraphCanvas',
   props: {
@@ -18,7 +27,8 @@ export const GraphCanvas = defineComponent({
     onState: { type: Function as PropType<(id: number) => void>, required: true },
     onEdge: { type: Function as PropType<(from: number, to: number) => void>, required: true },
     onBackground: { type: Function as PropType<(point: Point) => void>, required: true },
-    onMove: { type: Function as PropType<(id: number, point: Point) => void>, required: true }
+    onMove: { type: Function as PropType<(id: number, point: Point) => void>, required: true },
+    onContextAction: { type: Function as PropType<(action: ContextAction) => void>, required: true }
   },
   setup(props) {
     const svg = ref<SVGSVGElement | null>(null);
@@ -29,8 +39,133 @@ export const GraphCanvas = defineComponent({
     const maximizeButton = ref<HTMLButtonElement | null>(null);
     const maximized = ref(false);
     const placeholderHeight = ref(0);
+    const menu = ref<GraphMenu | null>(null);
+    const menuElement = ref<HTMLDivElement | null>(null);
+    let menuOrigin: Element | null = null;
+
+    function closeMenu(restoreFocus = false): void {
+      if (!menu.value) return;
+      const origin = menuOrigin;
+      menu.value = null;
+      menuOrigin = null;
+      if (restoreFocus) void nextTick(() => {
+        if (origin instanceof SVGElement && origin.isConnected) origin.focus({ preventScroll: true });
+        else maximizeButton.value?.focus({ preventScroll: true });
+      });
+    }
+
+    function outsideMenu(event: PointerEvent): void {
+      if (menu.value && event.target instanceof Node && !menuElement.value?.contains(event.target)) closeMenu();
+    }
+
+    function menuKey(event: KeyboardEvent): void {
+      const buttons = Array.from(menuElement.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
+      const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      let next = -1;
+      if (event.key === 'Escape' || event.key === 'Tab') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeMenu(true);
+        return;
+      }
+      if (!buttons.length) return;
+      if (event.key === 'ArrowDown') next = (current + 1) % buttons.length;
+      else if (event.key === 'ArrowUp') next = (current <= 0 ? buttons.length : current) - 1;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = buttons.length - 1;
+      if (next >= 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        buttons[next]?.focus();
+      }
+    }
+
+    function openMenu(event: MouseEvent | KeyboardEvent, target: Selection = null): void {
+      event.preventDefault();
+      event.stopPropagation();
+      if (drag || pan) return;
+      const container = viewport.value;
+      if (!container) return;
+      const bounds = container.getBoundingClientRect();
+      const origin = event.currentTarget instanceof Element ? event.currentTarget : null;
+      const keyboard = event instanceof KeyboardEvent;
+      const originBounds = origin?.getBoundingClientRect();
+      const clientX = keyboard ? (originBounds ? originBounds.left + originBounds.width / 2 : bounds.left + bounds.width / 2) : event.clientX;
+      const clientY = keyboard ? (originBounds ? originBounds.top + originBounds.height / 2 : bounds.top + bounds.height / 2) : event.clientY;
+      const scaleX = bounds.width / (container.offsetWidth || 1) || 1;
+      const scaleY = bounds.height / (container.offsetHeight || 1) || 1;
+      const x = (clientX - bounds.left) / scaleX - container.clientLeft;
+      const y = (clientY - bounds.top) / scaleY - container.clientTop;
+      const action = (value: ContextAction) => () => props.onContextAction(value);
+      let heading = 'Graph';
+      let items: MenuItem[] = [];
+      if (target?.kind === 'state') {
+        const state = props.machine.states.find(s => s.id === target.id);
+        if (!state) return;
+        heading = state.name;
+        items = [
+          { label: 'Properties', run: () => { props.onContextAction({ kind: 'properties', target }); if (maximized.value) dialog.value?.close(); } },
+          { label: 'Set as start state (−)', disabled: props.machine.start === state.id, run: action({ kind: 'start', id: state.id }) },
+          { label: state.final ? 'Remove final designation' : 'Set as final state (+)', run: action({ kind: 'toggle-final', id: state.id }) },
+          { label: 'Delete state', danger: true, run: action({ kind: 'delete', target }) }
+        ];
+      } else if (target?.kind === 'edge') {
+        const name = (id: number) => props.machine.states.find(s => s.id === id)?.name ?? '—';
+        heading = name(target.from) + ' → ' + name(target.to);
+        const symbols = props.machine.alphabet.filter(symbol => props.machine.transitions.some(t => t.from === target.from && t.to === target.to && t.symbol === symbol));
+        items = [
+          { label: 'Properties', run: () => { props.onContextAction({ kind: 'properties', target }); if (maximized.value) dialog.value?.close(); } },
+          ...symbols.map(symbol => ({ label: 'Remove symbol ' + symbol, run: action({ kind: 'remove-symbol', from: target.from, to: target.to, symbol }) })),
+          { label: 'Delete connection', danger: true, run: action({ kind: 'delete', target }) }
+        ];
+      } else {
+        const p = keyboard ? { ...center.value } : point(event);
+        const outside = p.x < 0 || p.x > WIDTH || p.y < 0 || p.y > HEIGHT;
+        items = [
+          { label: 'Add state', disabled: outside, run: action({ kind: 'add', point: p, final: false }) },
+          { label: 'Add final state', disabled: outside, run: action({ kind: 'add', point: p, final: true }) },
+          { label: 'Center graph', run: recenter },
+          { label: 'Reset zoom', disabled: zoom.value === 100, run: () => setZoom(100) }
+        ];
+      }
+      menuOrigin = origin;
+      menu.value = { x: Math.max(4, x), y: Math.max(4, y), heading, items };
+      const opened = menu.value;
+      void nextTick(() => {
+        const element = menuElement.value;
+        if (!element || menu.value !== opened) return;
+        opened.x = Math.max(4, Math.min(opened.x, container.clientWidth - element.offsetWidth - 4));
+        opened.y = Math.max(4, Math.min(opened.y, container.clientHeight - element.offsetHeight - 4));
+        element.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+      });
+    }
+
+    function contextKey(event: KeyboardEvent, target: Selection): boolean {
+      if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return false;
+      openMenu(event, target);
+      return true;
+    }
+
+    function renderMenu() {
+      const current = menu.value;
+      if (!current) return null;
+      return h('div', {
+        ref: menuElement, class: 'fa-context-menu', role: 'menu', 'aria-label': current.heading + ' actions',
+        style: { left: current.x + 'px', top: current.y + 'px' },
+        onKeydown: menuKey,
+        onContextmenu: (event: MouseEvent) => event.preventDefault()
+      }, [
+        h('div', { class: 'fa-context-heading', role: 'presentation' }, current.heading),
+        ...current.items.map(item => h('button', {
+          key: item.label, type: 'button', role: 'menuitem', disabled: item.disabled,
+          class: ['fa-context-item', item.danger && 'fa-context-danger'],
+          onClick: () => { closeMenu(true); item.run(); }
+        }, item.label))
+      ]);
+    }
 
     async function toggleMaximized(): Promise<void> {
+      closeMenu();
       if (maximized.value) {
         dialog.value?.close();
         return;
@@ -49,6 +184,7 @@ export const GraphCanvas = defineComponent({
     }
 
     function restoreInline(): void {
+      closeMenu();
       maximized.value = false;
       void nextTick(() => maximizeButton.value?.focus({ preventScroll: true }));
     }
@@ -80,8 +216,9 @@ export const GraphCanvas = defineComponent({
     }
 
     function recenter(): void { center.value = graphCenter(); }
-    watch(() => props.machine, recenter);
+    watch(() => props.machine, () => { closeMenu(); recenter(); });
     onMounted(() => {
+      document.addEventListener('pointerdown', outsideMenu, true);
       const element = viewport.value;
       if (!element) return;
       observer = new ResizeObserver(entries => {
@@ -94,7 +231,10 @@ export const GraphCanvas = defineComponent({
       });
       observer.observe(element);
     });
-    onBeforeUnmount(() => observer?.disconnect());
+    onBeforeUnmount(() => {
+      observer?.disconnect();
+      document.removeEventListener('pointerdown', outsideMenu, true);
+    });
 
     function setZoom(value: number): void {
       zoom.value = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(value / ZOOM_STEP) * ZOOM_STEP));
@@ -121,6 +261,7 @@ export const GraphCanvas = defineComponent({
       // edges, horizontal scroll, and the zoom limits.
       event.preventDefault();
       if (!event.deltaY || drag || pan) return;
+      closeMenu();
       const previous = zoom.value;
       const bounds = svg.value?.getBoundingClientRect();
       setZoom(previous + (event.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP));
@@ -200,6 +341,7 @@ export const GraphCanvas = defineComponent({
       if (svg.value?.hasPointerCapture(event.pointerId)) svg.value.releasePointerCapture(event.pointerId);
     }
     function keyState(event: KeyboardEvent, state: State): void {
+      if (contextKey(event, { kind: 'state', id: state.id })) return;
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); props.onState(state.id); return; }
       if (props.tool !== 'select') return;
       const offsets: Record<string, Point> = { ArrowLeft: { x: -GRID, y: 0 }, ArrowRight: { x: GRID, y: 0 },
@@ -247,6 +389,7 @@ export const GraphCanvas = defineComponent({
         preserveAspectRatio: 'none',
         'aria-label': 'Finite automaton graph. Drag the background to pan; scroll anywhere on the graph to zoom. Select states with Tab and Enter; move with arrow keys.',
         onWheel: wheelZoom,
+        onContextmenu: (event: MouseEvent) => openMenu(event),
         onPointerdown: beginBackground,
         onPointermove: move, onPointerup: finish, onPointercancel: finish, onLostpointercapture: finish
       }, [
@@ -271,7 +414,11 @@ export const GraphCanvas = defineComponent({
             'aria-label': 'Transition ' + label + ' from ' +
               props.machine.states.find(s => s.id === edge.from)?.name + ' to ' + props.machine.states.find(s => s.id === edge.to)?.name,
             onClick: choose,
-            onKeydown: (event: KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(event); } }
+            onContextmenu: (event: MouseEvent) => openMenu(event, { kind: 'edge', from: edge.from, to: edge.to }),
+            onKeydown: (event: KeyboardEvent) => {
+              if (contextKey(event, { kind: 'edge', from: edge.from, to: edge.to })) return;
+              if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(event); }
+            }
           }, [
             h('path', { d: edge.path, class: 'fa-edge-hit' }),
             h('path', { d: edge.path, class: 'fa-edge-line', 'marker-end': 'url(#fa-arrow-' + (selected ? 'selected' : 'normal') + ')' }),
@@ -285,6 +432,7 @@ export const GraphCanvas = defineComponent({
           return h('g', { key: state.id, transform: 'translate(' + state.x + ' ' + state.y + ')',
             class: ['fa-state', selected && 'fa-selected', props.connectFrom === state.id && 'fa-connecting', props.traceState === state.id && 'fa-trace-active'],
             role: 'button', tabindex: 0, 'aria-label': state.name + (start ? ', start' : '') + (state.final ? ', accepting' : ''),
+            onContextmenu: (event: MouseEvent) => openMenu(event, { kind: 'state', id: state.id }),
             onPointerdown: (event: PointerEvent) => begin(event, state),
             onClick: (event: MouseEvent) => { event.stopPropagation(); if (suppressClick) { suppressClick = false; return; } props.onState(state.id); },
             onKeydown: (event: KeyboardEvent) => keyState(event, state)
@@ -296,7 +444,8 @@ export const GraphCanvas = defineComponent({
             start || state.final ? h('text', { y: 19, class: 'fa-state-sign', 'text-anchor': 'middle' }, (start ? '−' : '') + (state.final ? '+' : '')) : null
           ]);
         })
-      ])
+      ]),
+      renderMenu()
       ])
     ]);
 
@@ -309,6 +458,7 @@ export const GraphCanvas = defineComponent({
       h('dialog', {
         ref: dialog, id: 'fa-maximized-dialog', class: 'fa-maximized-dialog',
         'aria-label': 'Maximized finite automata graph',
+        onCancel: (event: Event) => { if (menu.value) { event.preventDefault(); closeMenu(true); } },
         onClose: restoreInline, onClick: backdropClick
       }),
       // The dialog is rendered inside the same mounting tree. Resolve its

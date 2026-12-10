@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.8.0
+
+- **Canvas:** Added context-sensitive right-click menus for states, connections, and the background, with deletion, start/final designation, individual transition removal, placement, and view controls.
+
 ## v0.7.2
 
 - **Fix:** Consume ordinary wheel events across the entire graph and zoom over states and transitions as well as the background, preventing accidental page scrolling.
