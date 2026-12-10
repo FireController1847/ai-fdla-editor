@@ -9,7 +9,8 @@ The editor permits incomplete drafts but refuses membership testing until
 every state has a destination for every symbol. A start is automatically
 assigned to the first state and reassigned if the current start is deleted
 and other states remain. Setting another start transfers the designation.
-An explicit completion command creates a nonaccepting black-hole state,
+When transitions are missing, the Check graph dialog offers a completion
+command that creates a nonaccepting black-hole state,
 fills missing destinations and adds loops for all alphabet symbols.
 Transition creation cannot add a second outgoing destination for a symbol;
 the property inspector/table explicitly replaces a destination.

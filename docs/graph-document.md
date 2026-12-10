@@ -1,8 +1,8 @@
 # Graph JSON and local drafts
 
 Save downloads a standalone JSON document. Load validates a file and requires
-an explicit Load and replace action; Start blank is available in the same
-dialog. Example requires confirmation. All replacements become the local
+an explicit Load and replace action. New creates an empty graph after
+confirmation. Example also requires confirmation. All replacements become the local
 draft. The same document envelope is used for IndexedDB and file exchange.
 
 Example:

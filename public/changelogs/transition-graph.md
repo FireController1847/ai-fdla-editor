@@ -1,5 +1,9 @@
 # Transition Graph
 
+## v0.5.1
+
+- **Workspace:** Restore New above Save and simplify the Load dialog to file imports.
+
 ## v0.5.0
 
 - **Editor:** Infer the alphabet from transition words, excluding null labels. Remove explicit alphabet editing and allow new symbols directly in labels.

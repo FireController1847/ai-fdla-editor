@@ -38,7 +38,7 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
       const step = ref(0);
       const leftCollapsed = ref(false);
       const rightCollapsed = ref(false);
-      const popup = ref<'properties' | 'table' | 'reset' | 'validation' | 'load' | null>(null);
+      const popup = ref<'properties' | 'table' | 'reset' | 'new' | 'validation' | 'load' | null>(null);
       const pendingGraph = shallowRef<GraphDocument | null>(null);
       const fileName = ref('');
       const readingFile = ref(false);
@@ -148,6 +148,10 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
       function replaceMachine(next: GraphMachine): void {
         installMachine(next);
         closePopup();
+      }
+      function requestNew(): void {
+        dialogError.value = '';
+        popup.value = 'new';
       }
       function requestExample(): void {
         dialogError.value = '';
@@ -274,7 +278,14 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
           ...diagnostics.value.map((issue, index) => h('div', { class: 'graph-issue-row', key: index }, [
             h('span', issue.message),
             issue.target ? button('Locate', () => inspectIssue(issue)) : null
-          ]))
+          ])),
+          ...(deterministic && machine.value.states.some(state => machine.value.alphabet.some(symbol => deterministic.targetFor(machine.value, state.id, symbol) === null)) ? [
+            h('p', { class: 'graph-muted' }, 'Fill missing transitions automatically using a nonaccepting black-hole state.'),
+            button('Complete with black hole', () => {
+              if (deterministic.completeWithSink(machine.value)) dialogError.value = '';
+              else dialogError.value = 'No room for another state.';
+            })
+          ] : [])
         ];
       }
       function quickProperties() {
@@ -372,7 +383,7 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         const current = popup.value;
         if (!current) return null;
         const title = current === 'properties' ? (selectedState.value ? 'State · ' + selectedState.value.name : 'Transition properties')
-          : current === 'table' ? 'Transition table' : current === 'validation' ? 'Graph validation' : current === 'load' ? 'Load graph' : 'Load example?';
+          : current === 'table' ? 'Transition table' : current === 'validation' ? 'Graph validation' : current === 'load' ? 'Load graph' : current === 'new' ? 'Create new graph?' : 'Load example?';
         return h(PopupDialog, { title, headingId: prefix + '-dialog', width: current === 'table' ? 760 : 420, returnFocus: popupTrigger, onClose: closePopup }, {
           default: () => h('div', { class: 'graph-dialog-body' }, [
             ...(current === 'properties' ? properties() : current === 'table' ? [table()] : current === 'validation' ? validationDetails() : current === 'load' ? [
@@ -385,13 +396,12 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
               h('div', { class: 'graph-inline graph-wrap' }, [
                 button('Cancel', closePopup),
                 button('Load and replace', () => { if (pendingGraph.value) replaceMachine(pendingGraph.value.graph); }, !pendingGraph.value || readingFile.value)
-              ]),
-              h('hr', { class: 'graph-context-divider' }),
-              h('p', { class: 'graph-muted' }, 'Or replace the current draft with an empty graph.'),
-              button('Start blank', () => replaceMachine(emptyGraph()), readingFile.value)
+              ])
             ] : [
-              h('p', 'This replaces the current graph and its locally saved draft with the example. Export your current graph first to keep a separate copy.'),
-              h('div', { class: 'graph-inline' }, [button('Cancel', closePopup), button('Replace', () => replaceMachine(rules.example()), false, { class: 'graph-button graph-danger' })])
+              h('p', current === 'new'
+                ? 'This replaces the current graph and its locally saved draft with an empty graph. Export your current graph first to keep a separate copy.'
+                : 'This replaces the current graph and its locally saved draft with the example. Export your current graph first to keep a separate copy.'),
+              h('div', { class: 'graph-inline' }, [button('Cancel', closePopup), button(current === 'new' ? 'Create new' : 'Replace', () => replaceMachine(current === 'new' ? emptyGraph() : rules.example()), false, { class: 'graph-button graph-danger' })])
             ]),
             dialogError.value ? h('p', { class: 'graph-warning', role: 'alert' }, dialogError.value) : null
           ])
@@ -423,15 +433,13 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
             button('Place automatically', placeAutomatically)
           ]),
           card('Workspace', [
+            button('New', requestNew, false, { title: 'Create an empty graph' }),
             button('Save', saveFile, false, { title: 'Export graph as JSON' }),
-            button('Load', requestLoad, false, { title: 'Import graph JSON or start blank' }),
+            button('Load', requestLoad, false, { title: 'Import graph JSON' }),
             button('Example', requestExample, false, { title: 'Replace with example graph' }),
             h('p', { role: 'status', class: ['graph-save-status', draft.status.value === 'error' ? 'graph-warning' : 'graph-muted'] },
               draft.status.value === 'error' ? draft.error.value : draft.status.value === 'saving' ? 'Saving locally…' : '✓ Saved locally')
           ]),
-          ...(deterministic ? [card('Actions', [button('Complete with black hole', () => {
-            message.value = deterministic.completeWithSink(machine.value) ? 'All transitions are defined.' : 'No room for another state.';
-          }, !machine.value.states.length || !machine.value.alphabet.length || !validation.value.length)])] : []),
             ...(tool.value === 'connect' ? [card('Transition options', [
               h('label', { for: prefix + '-label' }, isFA ? 'Symbol' : 'Label (Λ allowed)'),
               h('input', { id: prefix + '-label', class: 'graph-input', value: label.value, maxlength: isFA ? 2 : 128, placeholder: isFA ? 'a' : 'Λ', spellcheck: false,

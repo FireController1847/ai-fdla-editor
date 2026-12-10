@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.12.1
+
+- **Workspace:** Restore New above Save and move black-hole completion into the Check graph dialog, visible only when outgoing transitions are missing.
+
 ## v0.12.0
 
 - **Editor:** Infer the alphabet from transition symbols; enter new symbols directly when creating or editing edges. Continue validating every state against the inferred alphabet.
