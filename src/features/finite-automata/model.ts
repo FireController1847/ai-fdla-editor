@@ -18,8 +18,8 @@ export function emptyMachine(): Automaton {
 export function exampleMachine(): Automaton {
   return {
     alphabet: ['a', 'b'], start: 0, nextId: 2,
-    states: [{ id: 0, name: 'q0', x: 144, y: 192, final: false },
-      { id: 1, name: 'q1', x: 384, y: 192, final: true }],
+    states: [{ id: 0, name: 'q0', x: 600, y: 480, final: false },
+      { id: 1, name: 'q1', x: 840, y: 480, final: true }],
     transitions: [
       { from: 0, to: 1, symbol: 'a' }, { from: 0, to: 0, symbol: 'b' },
       { from: 1, to: 1, symbol: 'a' }, { from: 1, to: 0, symbol: 'b' }

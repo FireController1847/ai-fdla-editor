@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.5.0
+
+- **Canvas:** Center the automaton initially and on new/load, with a Center graph control and direct background drag panning at any zoom. State placement and snapping retain logical coordinates.
+
 ## v0.4.0
 
 - **Workspace:** Added independent collapsible tool and properties sidebars. The graph expands into freed space without changing its zoom or editor state.

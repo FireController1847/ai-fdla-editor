@@ -214,7 +214,7 @@ export const FiniteAutomata = defineComponent({
         card('Workspace', [
           button('New automaton', () => reset(false)),
           button('Load example', () => reset(true)),
-          h('p', { class: 'fa-muted' }, '24 px snap grid · Drag states using Select. Scroll the canvas to explore it.')
+          h('p', { class: 'fa-muted' }, '24-unit snap grid · Drag states using Select. Drag the background to pan.')
         ])
       ]),
       h('div', { class: 'fa-center' }, [

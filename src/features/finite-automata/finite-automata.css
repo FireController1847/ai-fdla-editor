@@ -49,7 +49,7 @@
 .fa-canvas-header { border-radius: 8px 8px 0 0; border-bottom: 0; }
 .fa-canvas-footer { border-radius: 0 0 8px 8px; border-top: 0; font-size: 12px; min-height: 40px; }
 .fa-canvas-scroll {
-  width: 100%; height: clamp(380px, 65vh, 760px); overflow: auto;
+  width: 100%; height: clamp(380px, 65vh, 760px); overflow: hidden;
   border: 1px solid var(--colorNeutralStroke2, GrayText);
   background: var(--colorNeutralBackground1, Canvas);
 }
@@ -64,7 +64,9 @@
 .fa-zoom-button { min-width: 30px; padding: 4px 8px; }
 .fa-zoom-slider { flex: 0 1 128px; width: 128px; min-width: 64px; accent-color: var(--colorBrandBackground, Highlight); }
 .fa-zoom-value { min-width: 42px; font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
-.fa-canvas { display: block; max-width: none; max-height: none; user-select: none; }
+.fa-canvas { display: block; width: 100%; height: 100%; user-select: none; touch-action: none; cursor: move; }
+.fa-grid-background { stroke: var(--colorNeutralStroke2, GrayText); stroke-width: .8; }
+.fa-canvas.fa-panning, .fa-canvas.fa-panning * { cursor: move; }
 .fa-grid-dot { fill: var(--colorNeutralForeground3, GrayText); opacity: .35; }
 .fa-tool-state, .fa-tool-final, .fa-tool-connect { cursor: crosshair; }
 .fa-state { cursor: pointer; touch-action: none; outline: none; }

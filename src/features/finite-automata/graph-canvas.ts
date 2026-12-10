@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, nextTick, ref, type PropType } from 'vue';
+import { computed, defineComponent, h, onMounted, onBeforeUnmount, ref, watch, type PropType } from 'vue';
 import { GRID, WIDTH, HEIGHT, RADIUS, type Point, type State, type Automaton } from './model.ts';
 import { routeEdges } from './routing.ts';
 const MIN_ZOOM = 25;
@@ -24,25 +24,44 @@ export const GraphCanvas = defineComponent({
     const svg = ref<SVGSVGElement | null>(null);
     const viewport = ref<HTMLDivElement | null>(null);
     const zoom = ref(100);
+    const size = ref({ width: 1, height: 1 });
+    const center = ref(graphCenter());
+    const panning = ref(false);
+    const view = computed(() => {
+      const width = size.value.width / (zoom.value / 100);
+      const height = size.value.height / (zoom.value / 100);
+      return { x: center.value.x - width / 2, y: center.value.y - height / 2, width, height };
+    });
+    let observer: ResizeObserver | undefined;
+
+    function graphCenter(): Point {
+      const states = props.machine.states;
+      if (!states.length) return { x: WIDTH / 2, y: HEIGHT / 2 };
+      return {
+        x: (Math.min(...states.map(s => s.x)) + Math.max(...states.map(s => s.x))) / 2,
+        y: (Math.min(...states.map(s => s.y)) + Math.max(...states.map(s => s.y))) / 2
+      };
+    }
+
+    function recenter(): void { center.value = graphCenter(); }
+    watch(() => props.machine, recenter);
+    onMounted(() => {
+      const element = viewport.value;
+      if (!element) return;
+      observer = new ResizeObserver(entries => {
+        const rect = entries[0]?.contentRect;
+        // All tabs remain mounted, including hidden panels. Keep the last
+        // useful dimensions until this canvas becomes visible again.
+        if (rect && rect.width > 0 && rect.height > 0) {
+          size.value = { width: rect.width, height: rect.height };
+        }
+      });
+      observer.observe(element);
+    });
+    onBeforeUnmount(() => observer?.disconnect());
 
     function setZoom(value: number): void {
-      const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(value / ZOOM_STEP) * ZOOM_STEP));
-      if (next === zoom.value) return;
-      const element = viewport.value;
-      const scale = zoom.value / 100;
-      // Preserve the visible center in logical graph coordinates, where
-      // possible. Browser scroll bounds handle canvases smaller than the viewport.
-      const center = element ? {
-        x: (element.scrollLeft + Math.min(element.clientWidth, WIDTH * scale) / 2) / scale,
-        y: (element.scrollTop + Math.min(element.clientHeight, HEIGHT * scale) / 2) / scale
-      } : null;
-      zoom.value = next;
-      void nextTick(() => {
-        if (!element || !center || zoom.value !== next) return;
-        const newScale = next / 100;
-        element.scrollLeft = center.x * newScale - Math.min(element.clientWidth, WIDTH * newScale) / 2;
-        element.scrollTop = center.y * newScale - Math.min(element.clientHeight, HEIGHT * newScale) / 2;
-      });
+      zoom.value = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(value / ZOOM_STEP) * ZOOM_STEP));
     }
 
     function zoomButton(label: string, description: string, value: number, disabled = false) {
@@ -53,7 +72,18 @@ export const GraphCanvas = defineComponent({
     }
     const routes = computed(() => routeEdges(props.machine));
     let drag: { id: number; pointer: number; origin: Point; state: Point; moved: boolean } | null = null;
+    let pan: { pointer: number; client: Point; center: Point; moved: boolean } | null = null;
     let suppressClick = false;
+
+    function beginBackground(event: PointerEvent): void {
+      if (event.button !== 0 || !event.isPrimary || drag || pan) return;
+      suppressClick = false;
+      if (event.target instanceof Element && event.target.closest('.fa-state, .fa-edge')) return;
+      pan = { pointer: event.pointerId, client: { x: event.clientX, y: event.clientY },
+        center: { ...center.value }, moved: false };
+      panning.value = true;
+      svg.value?.setPointerCapture(event.pointerId);
+    }
     function point(event: PointerEvent | MouseEvent): Point {
       const element = svg.value;
       const matrix = element?.getScreenCTM();
@@ -64,7 +94,7 @@ export const GraphCanvas = defineComponent({
       return { x: local.x, y: local.y };
     }
     function begin(event: PointerEvent, state: State): void {
-      if (event.button !== 0 || props.tool !== 'select') return;
+      if (event.button !== 0 || !event.isPrimary || drag || pan || props.tool !== 'select') return;
       event.stopPropagation();
       suppressClick = false;
       props.onState(state.id);
@@ -72,6 +102,16 @@ export const GraphCanvas = defineComponent({
       svg.value?.setPointerCapture(event.pointerId);
     }
     function move(event: PointerEvent): void {
+      if (pan?.pointer === event.pointerId) {
+        const dx = event.clientX - pan.client.x;
+        const dy = event.clientY - pan.client.y;
+        if (Math.hypot(dx, dy) > 4) pan.moved = true;
+        if (pan.moved) {
+          const scale = zoom.value / 100;
+          center.value = { x: pan.center.x - dx / scale, y: pan.center.y - dy / scale };
+        }
+        return;
+      }
       if (!drag || drag.pointer !== event.pointerId) return;
       const p = point(event);
       const dx = p.x - drag.origin.x, dy = p.y - drag.origin.y;
@@ -79,6 +119,19 @@ export const GraphCanvas = defineComponent({
       if (drag.moved) props.onMove(drag.id, { x: drag.state.x + dx, y: drag.state.y + dy });
     }
     function finish(event: PointerEvent): void {
+      if (pan?.pointer === event.pointerId) {
+        const interaction = pan;
+        pan = null;
+        panning.value = false;
+        if (svg.value?.hasPointerCapture(event.pointerId)) svg.value.releasePointerCapture(event.pointerId);
+        if (event.type === 'pointerup' && !interaction.moved &&
+            Math.hypot(event.clientX - interaction.client.x, event.clientY - interaction.client.y) <= 4) {
+          const p = point(event);
+          const inside = p.x >= 0 && p.x <= WIDTH && p.y >= 0 && p.y <= HEIGHT;
+          if (inside || (props.tool !== 'state' && props.tool !== 'final')) props.onBackground(p);
+        }
+        return;
+      }
       if (!drag || drag.pointer !== event.pointerId) return;
       suppressClick = true;
       drag = null;
@@ -107,20 +160,19 @@ export const GraphCanvas = defineComponent({
         }),
         zoomButton('+', 'Zoom in', zoom.value + ZOOM_STEP, zoom.value >= MAX_ZOOM),
         h('output', { class: 'fa-zoom-value', 'aria-live': 'polite' }, zoom.value + '%'),
-        zoomButton('Reset', 'Reset graph zoom to 100%', 100, zoom.value === 100)
+        zoomButton('Reset', 'Reset graph zoom to 100%', 100, zoom.value === 100),
+        h('button', { type: 'button', class: 'fa-button fa-zoom-button', onClick: recenter,
+          title: 'Center the viewport on the automaton' }, 'Center graph')
       ]),
       h('div', { ref: viewport, class: 'fa-canvas-scroll' }, [
       h('svg', {
-        ref: svg, class: ['fa-canvas', 'fa-tool-' + props.tool],
-        width: WIDTH * zoom.value / 100, height: HEIGHT * zoom.value / 100,
-        viewBox: '0 0 ' + WIDTH + ' ' + HEIGHT,
-        'aria-label': 'Finite automaton graph. Select states with Tab and Enter; move with arrow keys.',
-        onPointerdown: () => { suppressClick = false; },
-        onPointermove: move, onPointerup: finish, onPointercancel: finish,
-        onClick: (event: MouseEvent) => {
-          if (suppressClick) { suppressClick = false; return; }
-          props.onBackground(point(event));
-        }
+        ref: svg, class: ['fa-canvas', 'fa-tool-' + props.tool, panning.value && 'fa-panning'],
+        width: '100%', height: '100%',
+        viewBox: [view.value.x, view.value.y, view.value.width, view.value.height].join(' '),
+        preserveAspectRatio: 'none',
+        'aria-label': 'Finite automaton graph. Drag the background to pan. Select states with Tab and Enter; move with arrow keys.',
+        onPointerdown: beginBackground,
+        onPointermove: move, onPointerup: finish, onPointercancel: finish, onLostpointercapture: finish
       }, [
         h('defs', [
           h('pattern', { id: 'fa-grid', width: GRID, height: GRID, patternUnits: 'userSpaceOnUse' }, [
@@ -130,7 +182,7 @@ export const GraphCanvas = defineComponent({
             id: 'fa-arrow-' + kind, markerWidth: 8, markerHeight: 8, refX: 7, refY: 4, orient: 'auto', markerUnits: 'userSpaceOnUse'
           }, [h('path', { d: 'M 0 0 L 8 4 L 0 8 Z', class: 'fa-arrow-' + kind })]))
         ]),
-        h('rect', { width: WIDTH, height: HEIGHT, fill: 'url(#fa-grid)' }),
+        h('rect', { width: WIDTH, height: HEIGHT, fill: 'url(#fa-grid)', class: 'fa-grid-background' }),
         ...routes.value.map(edge => {
           const selected = props.selection?.kind === 'edge' && props.selection.from === edge.from && props.selection.to === edge.to;
           const label = edge.symbols.join(', ');

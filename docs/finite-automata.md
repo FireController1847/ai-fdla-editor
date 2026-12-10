@@ -24,12 +24,18 @@ or test state; both can be restored at any time.
 The class's minus and plus markers are shown alongside conventional start
 arrows and final rings.
 
-The scrollable SVG canvas uses a fixed logical size of 1440 × 960 with
+The SVG viewport initially centers on the automaton (or the middle of an
+empty grid), and recenters on new/load or via the Center graph button.
+Drag the background with the four-direction move cursor to pan at any zoom.
+A short click still performs the selected tool's normal action; dragging
+never creates a state. The grid remains a fixed logical 1440 × 960 area;
+placement outside that area is ignored. Panning changes the camera only.
+The canvas uses
 24-unit snapping. Its independent zoom toolbar provides 25–300% scaling
 in 25% increments, with a slider, increment buttons, and a 100% reset.
 The entire SVG, including text, dots, arrows and hit targets, scales uniformly;
 sidebars and the transition table do not scale. Zoom retains the viewport
-center where scroll bounds allow, and inverse SVG coordinate mapping keeps
+center, and inverse SVG coordinate mapping keeps
 placement and dragging aligned with the original grid. States
 stay separated by at least 96 pixels. Routing groups symbols with the same
 ordered endpoints, bends reciprocal arrows apart, chooses self-loop
@@ -40,5 +46,5 @@ or digits, as well as 512-character test inputs. These are UI limits, not
 theoretical restrictions. The alphabet rejects null transitions; Λ or ʌ
 alone in the test input denotes the empty word.
 
-State remains in memory across tab switches. Persistence, dedicated panning, graph
+State remains in memory across tab switches. Persistence, graph
 export, undo/redo and model conversion are outside this first release.
