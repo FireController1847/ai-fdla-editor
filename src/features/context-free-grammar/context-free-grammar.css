@@ -1,0 +1,80 @@
+.cfg-workspace {
+  display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start;
+  gap: 12px; padding: 0 16px 20px;
+}
+.cfg-main, .cfg-sidebar { display: grid; gap: 12px; min-width: 0; }
+.cfg-card {
+  display: grid; gap: 10px; min-width: 0; padding: 14px;
+  border: 1px solid var(--colorNeutralStroke2, GrayText); border-radius: 8px;
+  background: var(--colorNeutralBackground1, Canvas);
+}
+.cfg-card h3, .cfg-card p, .cfg-dialog-body p { margin: 0; }
+.cfg-card h3 { font-size: 15px; font-weight: 600; }
+.cfg-muted { font-size: 12px; color: var(--colorNeutralForeground2, GrayText); }
+.cfg-warning { font-size: 13px; color: var(--colorPaletteRedForeground1, #c42b1c); }
+.cfg-valid { color: var(--colorPaletteGreenForeground1, #107c10); font-size: 13px; }
+.cfg-input, .cfg-button {
+  min-width: 0; min-height: 34px; padding: 7px 10px; border: 1px solid var(--colorNeutralStroke1, GrayText);
+  border-radius: 4px; background: var(--colorNeutralBackground1, Canvas);
+  color: var(--colorNeutralForeground1, CanvasText); font: inherit; font-size: 13px;
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+.cfg-input { width: 100%; }
+.cfg-button { cursor: pointer; }
+.cfg-button:disabled { opacity: .5; cursor: default; }
+.cfg-button:not(:disabled):hover { background: var(--colorNeutralBackground1Hover, ButtonFace); }
+.cfg-input:focus-visible, .cfg-button:focus-visible, .cfg-derivation-step:focus-visible {
+  outline: 2px solid var(--colorBrandStroke1, Highlight); outline-offset: 2px;
+}
+.cfg-symbols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cfg-field { display: grid; gap: 6px; min-width: 0; }
+.cfg-field label { font-size: 13px; font-weight: 600; }
+.cfg-inline, .cfg-toolbar, .cfg-trace-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cfg-toolbar { justify-content: space-between; }
+.cfg-validation { min-width: 120px; }
+.cfg-validation.cfg-warning { color: var(--colorPaletteRedForeground1, #c42b1c); }
+.cfg-validation.cfg-valid { color: var(--colorPaletteGreenForeground1, #107c10); }
+.cfg-production-list { display: grid; gap: 6px; }
+.cfg-production {
+  padding: 8px; border: 1px solid var(--colorNeutralStroke2, GrayText);
+  border-radius: 6px; transition: background-color 140ms ease, border-color 140ms ease;
+}
+.cfg-production-selected { border-color: var(--colorBrandStroke1, Highlight); }
+.cfg-production-trace { background: var(--colorBrandBackground2, ButtonFace); border-color: var(--colorBrandStroke1, Highlight); }
+.cfg-production-invalid, .cfg-input.cfg-invalid { border-color: var(--colorPaletteRedForeground1, #c42b1c); }
+.cfg-production-fields {
+  display: grid; grid-template-columns: 60px 24px minmax(0, 1fr) 34px 34px;
+  align-items: center; gap: 8px;
+}
+.cfg-lhs, .cfg-rhs, .cfg-word, .cfg-current-form code, .cfg-derivation code {
+  font-family: var(--fontFamilyMonospace, Consolas, monospace); font-size: 16px;
+}
+.cfg-lhs { text-align: center; font-weight: 600; }
+.cfg-arrow { text-align: center; font-size: 20px; color: var(--colorNeutralForeground2, GrayText); }
+.cfg-icon-button { padding: 4px; font-size: 16px; }
+.cfg-delete { color: var(--colorPaletteRedForeground1, #c42b1c); }
+.cfg-row-error { padding: 7px 0 0; overflow-wrap: anywhere; }
+.cfg-add { justify-self: start; color: var(--colorBrandForeground1, Highlight); }
+.cfg-test-status { min-height: 34px; overflow-wrap: anywhere; }
+.cfg-step-count { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.cfg-current-form {
+  display: grid; gap: 6px; min-height: 68px; padding: 10px; border-radius: 5px;
+  background: var(--colorNeutralBackground2, Canvas); overflow-wrap: anywhere;
+}
+.cfg-derivation { display: grid; gap: 4px; margin: 0; padding: 2px; list-style: none; max-height: 300px; overflow: auto; }
+.cfg-derivation-step {
+  display: flex; align-items: baseline; gap: 8px; width: 100%; min-width: 0; padding: 7px;
+  border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit;
+  text-align: left; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease;
+}
+.cfg-derivation-step > span { flex: 0 0 32px; }
+.cfg-derivation-step code { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.cfg-derivation-step:hover { background: var(--colorNeutralBackground1Hover, ButtonFace); }
+.cfg-step-active { background: var(--colorBrandBackground2, ButtonFace); border-color: var(--colorBrandStroke1, Highlight); }
+.cfg-analysis-row, .cfg-issue-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.cfg-analysis-row code, .cfg-issue-row span { min-width: 0; overflow-wrap: anywhere; }
+.cfg-issue-row { padding: 8px 0; border-bottom: 1px solid var(--colorNeutralStroke2, GrayText); }
+.cfg-dialog-body { display: grid; gap: 10px; }
+@media (max-width: 850px) { .cfg-workspace { grid-template-columns: minmax(0, 1fr); } .cfg-sidebar { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; } }
+@media (max-width: 480px) { .cfg-workspace { padding-inline: 10px; } .cfg-symbols { grid-template-columns: 1fr; } .cfg-production-fields { grid-template-columns: 42px 18px minmax(0, 1fr) 30px 30px; gap: 4px; } .cfg-card { padding: 10px; } }
+@media (prefers-reduced-motion: reduce) { .cfg-input, .cfg-button, .cfg-production, .cfg-derivation-step { transition: none; } }
