@@ -45,7 +45,7 @@ FDLA Editor is a lightweight learning project built around the ideas taught in f
 
 Rather than treating every model as the same kind of editor, each application has its own workspace and independent version. The tabs follow the progression from regular languages through context-free languages to general computation.
 
-The Regular Expression, Finite Automata, Transition Graph, Context-Free Grammar, Pushdown Automata and Post Machine applications are available as initial working editors. Turing Machine remains a starter workspace. The table below describes the current editors and what the remaining applications are intended to support as development progresses.
+All seven applications are available as initial working editors. The table below describes their current capabilities.
 
 | Application | What it is for |
 | --- | --- |
@@ -55,7 +55,7 @@ The Regular Expression, Finite Automata, Transition Graph, Context-Free Grammar,
 | **Context-Free Grammar** | Edit vertical production rules, infer symbols, test word membership and select leftmost derivations with parse-tree previews. |
 | **Pushdown Automata** | Construct instruction-based PDA, DPDA and two-stack PDA graphs, test words and inspect tape/stack traces. |
 | **Post Machine** | Construct deterministic queue-based READ and ADD graphs and inspect the store trace. |
-| **Turing Machine** | Explore tape-based computation, state transitions, and the limits of what machines can decide. |
+| **Turing Machine** | Construct deterministic read/write/move graphs, inspect tape/head traces, and distinguish acceptance, rejection, crashes and loops. |
 
 The header displays the active application's name and version beside the FDLA Editor title. The site remembers the most recently selected application tab in local browser storage when available. The header's Theme button opens a settings dialog with Follow system and explicit light/dark options. System follows the operating system automatically; explicit choices are saved locally and restored when you return. The interface uses Fluent 2 Web Components and a shared visual language so the applications feel related while leaving room for their different interaction models.
 
@@ -90,7 +90,7 @@ GitHub Actions verifies the build automatically on every push. To publish a new 
 
 ## Workspace data
 
-FA, TG, CFG, PDA and Post Machine autosave authored drafts through the shared IndexedDB layer and support versioned JSON Save/Load. RE remains in memory; theme and navigation preferences remain in browser local storage. See [workspace data](docs/workspace-data.md) for the storage API and recovery conventions.
+FA, TG, CFG, PDA, Post Machine and Turing Machine autosave authored drafts through the shared IndexedDB layer and support versioned JSON Save/Load. RE remains in memory; theme and navigation preferences remain in browser local storage. See [workspace data](docs/workspace-data.md) for the storage API and recovery conventions.
 
 ## Project shape
 

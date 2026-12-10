@@ -10,7 +10,7 @@ function position(value: unknown, limit: number): number {
 }
 // Structural storage validation is distinct from execution validation:
 // unfinished instructions and temporarily mismatched edges remain editable.
-function graph<T extends State>(value: unknown, decodeState: (s: Record<string, unknown>, state: State) => T): GraphMachine & { states: T[] } {
+export function decodeInstructionGraph<T extends State>(value: unknown, decodeState: (s: Record<string, unknown>, state: State) => T, maxLabelLength = 2): GraphMachine & { states: T[] } {
   const source = object(value);
   const states = array(source.states, 64).map(raw => {
     const s = object(raw);
@@ -24,7 +24,7 @@ function graph<T extends State>(value: unknown, decodeState: (s: Record<string, 
     if (Math.hypot(states[i].x - states[j].x, states[i].y - states[j].y) < GRID * 4) throw new Error('Overlapping states.');
   }
   const transitions = array(source.transitions, 65536).map(raw => {
-    const t = object(raw), from = id(t.from), to = id(t.to), symbol = text(t.symbol, 2);
+    const t = object(raw), from = id(t.from), to = id(t.to), symbol = text(t.symbol, maxLabelLength);
     if (!ids.has(from) || !ids.has(to)) throw new Error('Missing transition endpoint.');
     return { from, to, symbol };
   });
@@ -33,7 +33,7 @@ function graph<T extends State>(value: unknown, decodeState: (s: Record<string, 
   return { states, transitions, nextId, starts: [], alphabet: [] };
 }
 function pda(value: unknown): PdaMachine {
-  const result = graph(value, (s, state): PdaState => {
+  const result = decodeInstructionGraph(value, (s, state): PdaState => {
     const operation = PDA_OPS.find(op => op === s.operation);
     if (!operation || (s.stack !== 1 && s.stack !== 2)) throw new Error('Invalid PDA instruction.');
     return { ...state, operation, stack: s.stack, symbol: text(s.symbol, 2) };
@@ -41,7 +41,7 @@ function pda(value: unknown): PdaMachine {
   syncPda(result); return result;
 }
 function post(value: unknown): PostMachineModel {
-  const result = graph(value, (s, state): PostState => {
+  const result = decodeInstructionGraph(value, (s, state): PostState => {
     const operation = POST_OPS.find(op => op === s.operation);
     if (!operation) throw new Error('Invalid Post Machine instruction.');
     return { ...state, operation, symbol: text(s.symbol, 2) };
