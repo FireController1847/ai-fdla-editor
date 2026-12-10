@@ -28,8 +28,10 @@ per stack, 128 input symbols) yields undetermined rather than rejection.
 The trace table shows the remaining tape and stack contents top-first.
 The transition and trace tables are read-only previews; the graph and
 properties support editing.
-Variant drafts are independent in memory; JSON exchange and IndexedDB
-persistence are not implemented for PDA in this initial release.
+Variant drafts are independently editable and saved together via IndexedDB.
+Save exports all three variants; Load restores them and the active variant.
+New and Example replace only the active variant. Operation identifiers are
+numbered within each instruction type in state ID order (READ₁, READ₂, etc.).
 
 Instruction nodes follow operation-specific shapes: rectangular PUSH,
 diamond READ/POP, and oval START/ACCEPT/REJECT. Halts and START have no

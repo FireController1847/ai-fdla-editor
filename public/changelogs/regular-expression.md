@@ -1,5 +1,9 @@
 # Regular Expression
 
+## v0.2.1
+
+- **Examples:** Shared example selection dialog.
+
 ## v0.2.0
 
 - **Editor:** Added an alphabet-aware expression builder, course notation palette, syntax validation, and selectable expression tree.

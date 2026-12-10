@@ -1,3 +1,4 @@
+import { instructionName } from '../../components/machines/instruction-name.ts';
 import { addState, removeState, type GraphMachine, type GraphDiagnostic, type State, type Point, type Transition } from '../../components/graph/model.ts';
 
 export type Operation = 'START' | 'READ' | 'ADD' | 'ACCEPT' | 'REJECT';
@@ -58,7 +59,7 @@ export function diagnostics(machine: PostMachineModel): GraphDiagnostic[] {
   if (machine.states.filter(s => s.operation === 'START').length !== 1) issues.push({ message: 'Exactly one START is required.' });
   for (const s of machine.states) {
     const outgoing = machine.transitions.filter(t => t.from === s.id);
-    const problem = (message: string) => issues.push({ message: s.name + ' · ' + message, target: { kind: 'state', id: s.id } });
+    const problem = (message: string) => issues.push({ message: instructionName(s, machine.states) + ' · ' + message, target: { kind: 'state', id: s.id } });
     if (s.operation === 'ADD' && !isSymbol(s.symbol)) problem('ADD needs one store character.');
     if ((s.operation === 'ADD' || s.operation === 'START') && outgoing.length !== 1) problem(s.operation + ' needs exactly one exit.');
     if (s.operation === 'READ' && new Set(outgoing.map(t => t.symbol)).size !== outgoing.length) problem('READ branches must have distinct symbols.');

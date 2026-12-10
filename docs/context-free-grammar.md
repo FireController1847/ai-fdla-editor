@@ -34,6 +34,6 @@ Additional UI limits: 64 rows, 128 distinct alternatives, 64 symbols per RHS,
 32 terminals and 32 nonterminals. All are implementation limits, not CFG restrictions.
 
 Uses the existing PopupDialog for confirmation and validation. Grammar state
-is independent of FA/TG and retained while switching tabs; persistence,
-normal-form transformations, grammar conversion
+is independent of FA/TG and saved locally through IndexedDB; JSON Save/Load
+preserves raw production rows including unfinished ones; normal-form transformations, grammar conversion
 are not included in this first release.

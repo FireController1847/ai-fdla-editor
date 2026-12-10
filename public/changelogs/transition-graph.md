@@ -1,5 +1,9 @@
 # Transition Graph
 
+## v0.6.0
+
+- **Examples:** Shared example selection dialog and multiple ready-to-use examples.
+
 ## v0.5.2
 
 - **Polish:** Rename the read-only graph settings card to Graph overview.

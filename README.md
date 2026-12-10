@@ -90,7 +90,7 @@ GitHub Actions verifies the build automatically on every push. To publish a new 
 
 ## Workspace data
 
-The FA and TG editors autosave their current graphs through the shared local IndexedDB storage layer, and support versioned JSON Save/Load. Other editors remain in memory; theme and navigation preferences remain in browser local storage. See [workspace data](docs/workspace-data.md) for the storage API and recovery conventions.
+FA, TG, CFG, PDA and Post Machine autosave authored drafts through the shared IndexedDB layer and support versioned JSON Save/Load. RE remains in memory; theme and navigation preferences remain in browser local storage. See [workspace data](docs/workspace-data.md) for the storage API and recovery conventions.
 
 ## Project shape
 

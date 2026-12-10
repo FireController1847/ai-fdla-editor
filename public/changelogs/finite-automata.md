@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.13.0
+
+- **Examples:** Shared example selection dialog and multiple ready-to-use examples.
+
 ## v0.12.3
 
 - **Preview:** Transition table is read-only; edit transitions in graph properties.

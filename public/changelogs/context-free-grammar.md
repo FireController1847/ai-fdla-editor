@@ -1,5 +1,10 @@
 # Context-Free Grammar
 
+## v0.5.0
+
+- **Examples:** Shared example selection dialog and multiple ready-to-use examples.
+- **Workspace:** JSON Save/Load and IndexedDB autosave; unfinished drafts preserved.
+
 ## v0.4.0
 
 - **Derivations:** Select among multiple bounded leftmost derivation witnesses and preview the corresponding parse tree in a dialog.

@@ -133,7 +133,7 @@ export const GraphCanvas = defineComponent({
       if (target?.kind === 'state') {
         const state = props.machine.states.find(s => s.id === target.id);
         if (!state) return;
-        heading = state.name;
+        heading = props.stateLabel?.(state) ?? state.name;
         items = [
           { label: 'Properties', run: () => { props.onProperties(target, origin); } },
           ...(!props.instructionNodes ? [{ separatorBefore: true, label: props.multipleStarts && props.machine.starts.includes(state.id) ? 'Remove start designation' : 'Set as start state (−)', disabled: props.machine.starts.includes(state.id) && (!props.multipleStarts || props.machine.starts.length === 1), run: action({ kind: 'start', id: state.id }) },
@@ -141,7 +141,7 @@ export const GraphCanvas = defineComponent({
           { separatorBefore: true, label: 'Delete state', danger: true, run: action({ kind: 'delete', target }) }
         ];
       } else if (target?.kind === 'edge') {
-        const name = (id: number) => props.machine.states.find(s => s.id === id)?.name ?? '—';
+        const name = (id: number) => { const state = props.machine.states.find(s => s.id === id); return state ? props.stateLabel?.(state) ?? state.name : '—'; };
         heading = name(target.from) + ' → ' + name(target.to);
         const symbols = [...new Set(props.machine.transitions.filter(t => t.from === target.from && t.to === target.to).map(t => t.symbol))];
         items = [
@@ -502,8 +502,8 @@ export const GraphCanvas = defineComponent({
             invalid ? outline(shape, 'graph-invalid-ring', -5) : null,
             outline(shape, 'graph-state-circle'),
             state.final && !props.instructionNodes ? outline(shape, 'graph-final-ring', 5) : null,
-            h('text', { y: props.instructionNodes && subtitle ? -5 : 0, class: 'graph-state-name', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, title),
-            subtitle ? h('text', { y: props.instructionNodes ? 11 : 19, class: 'graph-state-sign', 'text-anchor': 'middle' }, subtitle) : null,
+            h('text', { y: props.instructionNodes && subtitle ? -8 : 0, class: 'graph-state-name', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, title),
+            subtitle ? h('text', { y: props.instructionNodes ? 12 : 19, class: ['graph-state-sign', props.instructionNodes && 'graph-instruction-subtitle'], 'text-anchor': 'middle' }, subtitle) : null,
             invalid ? h('g', { class: 'graph-invalid-badge', transform: 'translate(29 -29)' }, [h('circle', { r: 10 }), h('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central' }, '!')]) : null
           ]);
         })

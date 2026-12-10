@@ -254,3 +254,5 @@ body:has(.graph-maximized-dialog[open]) { overflow: hidden; }
 .graph-save-status { min-height: 18px; overflow-wrap: anywhere; }
 .graph-save-indicator { min-width: 76px; font-size: 12px; }
 .graph-file-input { max-width: 100%; }
+
+.graph-instruction-subtitle { font-size: 11px; font-weight: 500; }

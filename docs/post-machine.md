@@ -25,4 +25,5 @@ proves a deterministic loop. A step or store limit only indicates an
 undetermined result (12,000 steps, 512 store symbols, 128 input symbols).
 The initial example recognizes even-length unary words; the graph can
 also append auxiliary characters for more complex computations.
-Drafts are currently in memory, consistent with the initial PDA editor.
+Drafts autosave through IndexedDB. JSON Save/Load includes store-only exclusions.
+READ and ADD are numbered within their own operation type in state ID order.

@@ -1,5 +1,11 @@
 # Post Machine
 
+## v0.3.0
+
+- **Examples:** Shared example selection dialog and multiple ready-to-use examples.
+- **Workspace:** JSON Save/Load and IndexedDB autosave; unfinished drafts preserved.
+- **Notation:** Operation-specific subscript identifiers and smaller, more spaced character subtitles.
+
 ## v0.2.0
 
 - **Editor:** Implement deterministic operation-state Post Machines with shared graph canvas, validation, queue tracker and read-only tables.

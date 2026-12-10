@@ -1,7 +1,13 @@
 import { computed, defineComponent, h, ref, watch, type VNode } from 'vue';
+import { instructionName } from '../../components/machines/instruction-name.ts';
+import { decodePost, type PostDocument } from '../../components/machines/machine-document.ts';
+import { postExamples } from './examples.ts';
 import type { NodeShape } from '../../components/graph/node-shape.ts';
 import { GraphCanvas, type ContextAction, type Selection, type Tool } from '../../components/graph/graph-canvas.ts';
 import { freePosition, removeEdge, snap, type GraphDiagnostic, type Point, type State } from '../../components/graph/model.ts';
+import { WorkspaceDialog } from '../../components/workspace/workspace-dialog.ts';
+import { useDraft } from '../../components/workspace/use-draft.ts';
+import { downloadDocument } from '../../components/workspace/document.ts';
 import { PopupDialog } from '../../components/popup-dialog.ts';
 import { BLANK, OPERATIONS, branching, connect, deleteNode, diagnostics, emptyPost, examplePost, halt, place, simulate, storeAlphabet, sync,
   type Operation, type PostMachineModel, type PostState } from './model.ts';
@@ -24,7 +30,7 @@ export const PostMachine = defineComponent({
     const step = ref(0);
     const focus = ref<Point | null>(null);
     const leftCollapsed = ref(false), rightCollapsed = ref(false);
-    const popup = ref<'properties' | 'validation' | 'table' | 'trace' | 'new' | 'example' | null>(null);
+    const popup = ref<'properties' | 'validation' | 'table' | 'trace' | 'new' | 'example' | 'load' | null>(null);
     const issues = computed(() => diagnostics(machine.value));
     const result = computed(() => simulate(machine.value, word.value, excluded.value));
     const current = computed(() => result.value.path[step.value]);
@@ -40,13 +46,17 @@ export const PostMachine = defineComponent({
     const sourceState = computed(() => machine.value.states.find(s => s.id === source.value));
     const nameFor = (id: number) => {
       const node = machine.value.states.find(s => s.id === id);
-      return node ? (node.operation === 'START' || halt(node.operation) ? node.operation : node.name + ' ' + node.operation + (node.operation === 'ADD' ? ' ' + node.symbol : '')) : '—';
+      return node ? instructionName(node,machine.value.states) : '—';
     };
     const button = (label: string, action: () => void, disabled = false, extra: Record<string, unknown> = {}) =>
       h('button', { class: 'graph-button', type: 'button', disabled, onClick: action, ...extra }, label);
     const card = (title: string, children: (VNode | null)[]) => h('section', { class: 'graph-card' }, [h('h3', title), ...children]);
     function choose(value: Tool) { tool.value = value; source.value = null; message.value = ''; }
     function install(next: PostMachineModel) { machine.value = next; excluded.value = []; selected.value = null; focus.value = null; choose('select'); step.value = 0; }
+    function encode() { return decodePost({format:'fdla-editor.workspace',version:1,kind:'post',machine:machine.value,excluded:excluded.value}); }
+    function hydrate(value: PostDocument) { install(value.machine); excluded.value=value.excluded; }
+    const draft = useDraft('post-machine', ()=>[machine.value,excluded.value], encode, decodePost, hydrate);
+    function saveFile() { try { downloadDocument(encode(), 'post-machine.json'); message.value='JSON export requested.'; } catch(e) { message.value=e instanceof Error?e.message:String(e); } }
     function add(point: Point) {
       const state = place(machine.value, point, operation.value);
       if (!state) { message.value = 'Choose an open position; only one START and up to 64 states are allowed.'; return; }
@@ -97,7 +107,7 @@ export const PostMachine = defineComponent({
       state.operation = value; sync(machine.value);
       message.value = '';
     }
-    function label(state: State) { return machine.value.states.find(s => s.id === state.id)?.operation ?? state.name; }
+    function label(state: State) { const node=machine.value.states.find(s=>s.id===state.id); return node ? instructionName(node,machine.value.states) : state.name; }
     function shape(state: State): NodeShape {
       const op = machine.value.states.find(s => s.id === state.id)?.operation;
       return op === 'ADD' ? 'rectangle' : op === 'READ' ? 'diamond' : 'oval';
@@ -106,7 +116,7 @@ export const PostMachine = defineComponent({
       const node = machine.value.states.find(s => s.id === state.id);
       if (!node || node.operation === 'START' || halt(node.operation)) return '';
       if (node.operation === 'ADD') return node.symbol;
-      return node.name;
+      return '';
     }
     function locate(issue: GraphDiagnostic) {
       const target = issue.target;
@@ -207,15 +217,16 @@ export const PostMachine = defineComponent({
     function dialog() {
       const p = popup.value;
       if (!p) return null;
-      const title = { properties: 'Instruction properties', validation: 'Graph validation', table: 'Transition table', trace: 'Trace table', new: 'Create new Post Machine?', example: 'Load example?' }[p];
+      if (p === 'new' || p === 'example' || p === 'load') return h(WorkspaceDialog, { action:p, headingId:'post-workspace-dialog', examples:postExamples, decode:decodePost, onNew:()=>install(emptyPost()), onExample:(i:number)=>{const e=postExamples[i]; install(e.create()); word.value=e.word; excluded.value=e.excluded.slice();}, onLoad:(value:object)=>hydrate(value as PostDocument), onClose:()=>{popup.value=null;} });
+      const title = { properties: 'Instruction properties', validation: 'Graph validation', table: 'Transition table', trace: 'Trace table' }[p];
       return h(PopupDialog, { title, headingId: 'post-dialog', width: p === 'table' || p === 'trace' ? 900 : 440, onClose: () => { popup.value = null; } }, {
-        default: () => h('div', { class: 'graph-dialog-body' }, p === 'properties' ? [...properties(), message.value ? h('p', { class: 'graph-warning' }, message.value) : null] : p === 'table' || p === 'trace' ? [table(p === 'trace')] : p === 'validation' ?
-          (issues.value.length ? issues.value.map((issue, i) => h('div', { class: 'graph-issue-row', key: i }, [h('span', issue.message), issue.target ? button('Locate', () => locate(issue)) : null])) : [h('p', { class: 'graph-valid' }, 'All structural checks pass.')]) :
-          [h('p', 'Replace the current in-memory machine?'), h('div', { class: 'graph-inline' }, [button('Cancel', () => { popup.value = null; }), button('Replace', () => { install(p === 'new' ? emptyPost() : examplePost()); popup.value = null; })])])
+        default: () => h('div', { class: 'graph-dialog-body' }, p === 'properties' ? [...properties(), message.value ? h('p', { class: 'graph-warning' }, message.value) : null] : p === 'table' || p === 'trace' ? [table(p === 'trace')] :
+          (issues.value.length ? issues.value.map((issue, i) => h('div', { class: 'graph-issue-row', key: i }, [h('span', issue.message), issue.target ? button('Locate', () => locate(issue)) : null])) : [h('p', { class: 'graph-valid' }, 'All structural checks pass.')]))
+
       });
     }
 
-    return () => h('div', { class: 'post-app' }, [
+    return () => !draft.ready.value ? h('p', {role:'status'}, 'Restoring local workspace…') : h('div', { class: 'post-app' }, [
       h('div', { class: ['graph-workspace', leftCollapsed.value && 'graph-left-collapsed', rightCollapsed.value && 'graph-right-collapsed'] }, [
         h('aside', { class: 'graph-sidebar graph-left', inert: leftCollapsed.value, 'aria-hidden': leftCollapsed.value }, [
           card('Tools', [
@@ -230,7 +241,7 @@ export const PostMachine = defineComponent({
               button('Δ Blank', () => { branchLabel.value = BLANK; })
             ]) : null
           ]),
-          card('Workspace', [button('New', () => { popup.value = 'new'; }), button('Example', () => { popup.value = 'example'; })])
+          card('Workspace', [button('New', () => { popup.value = 'new'; }), button('Save',saveFile), button('Load',()=>{popup.value='load';}), button('Example', () => { popup.value = 'example'; }), h('p',{role:'status',class:draft.status.value==='error'?'graph-warning':'graph-muted'},draft.status.value==='error'?draft.error.value:draft.status.value==='saving'?'Saving locally…':'✓ Saved locally')])
         ]),
         h('div', { class: 'graph-center' }, [
           h('div', { class: 'graph-canvas-header' }, [

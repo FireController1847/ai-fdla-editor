@@ -1,0 +1,11 @@
+.workspace-dialog-body, .workspace-example-list { display:grid; gap:8px; min-width:0; }
+.workspace-dialog-body p { margin:0; font-size:13px; overflow-wrap:anywhere; }
+.workspace-example-list { max-height:50vh; overflow:auto; padding:3px; }
+.workspace-example, .workspace-dialog-button { font:inherit; color:inherit; background:var(--colorNeutralBackground1, Canvas); border:1px solid var(--colorNeutralStroke1, GrayText); border-radius:5px; padding:8px 10px; cursor:pointer; }
+.workspace-example { display:grid; gap:4px; text-align:left; }
+.workspace-example span { font-size:12px; color:var(--colorNeutralForeground2, GrayText); }
+.workspace-example-selected { border-color:var(--colorBrandStroke1, Highlight); background:var(--colorBrandBackground2, ButtonFace); }
+.workspace-example:hover, .workspace-dialog-button:hover { border-color:var(--colorBrandStroke1, Highlight); }
+.workspace-dialog-actions { display:flex; justify-content:flex-end; gap:8px; }
+.workspace-dialog-button:disabled { opacity:.5; cursor:default; }
+.workspace-dialog-error { color:var(--colorPaletteRedForeground1, #c42b1c); }

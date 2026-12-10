@@ -1,6 +1,10 @@
 import { computed, defineComponent, h, nextTick, ref, watch, type VNode } from 'vue';
+import { WorkspaceDialog } from '../../components/workspace/workspace-dialog.ts';
+import { useDraft } from '../../components/workspace/use-draft.ts';
+import { downloadDocument } from '../../components/workspace/document.ts';
 import { PopupDialog } from '../../components/popup-dialog.ts';
 import { MAX_ROWS, NULL_WORD, START, summarize, validate, type ProductionRow } from './model.ts';
+import { decodeCfg, type CfgDocument } from './document.ts';
 import { membership } from './membership.ts';
 import { renderTree } from './tree-preview.ts';
 import './context-free-grammar.css';
@@ -23,9 +27,7 @@ export const ContextFreeGrammar = defineComponent({
     const derivationIndex = ref(0);
     const selectedRow = ref<number | null>(null);
     const message = ref('');
-    const popup = ref<'replace' | 'validation' | 'tree' | null>(null);
-    const pendingExample = ref<number | null>(null);
-    const exampleIndex = ref(0);
+    const popup = ref<'new' | 'example' | 'load' | 'validation' | 'tree' | null>(null);
     const validated = computed(() => validate(rows.value));
     const analysis = computed(() => validated.value.grammar ? summarize(validated.value.grammar) : null);
     const result = computed(() => validated.value.grammar ? membership(validated.value.grammar, word.value) : null);
@@ -44,10 +46,10 @@ export const ContextFreeGrammar = defineComponent({
     }
     load(0);
 
-    function requestLoad(index: number | null): void {
-      pendingExample.value = index;
-      popup.value = 'replace';
-    }
+    function encode() { return decodeCfg({ format:'fdla-editor.workspace', version:1, kind:'cfg', rows:rows.value }); }
+    function hydrate(value: CfgDocument) { rows.value = value.rows; nextId = rows.value.length + 1; selectedRow.value = null; step.value = 0; derivationIndex.value = 0; }
+    const draft = useDraft('context-free-grammar', rows, encode, decodeCfg, hydrate);
+    function saveFile() { try { downloadDocument(encode(), 'context-free-grammar.json'); message.value = 'JSON export requested.'; } catch(e) { message.value = e instanceof Error ? e.message : String(e); } }
     function focusRow(id: number): void {
       selectedRow.value = id;
       void nextTick(() => document.getElementById('cfg-rhs-' + id)?.focus());
@@ -156,23 +158,20 @@ export const ContextFreeGrammar = defineComponent({
     }
     function renderPopup() {
       if (!popup.value) return null;
-      const validation = popup.value === 'validation';
+      if (popup.value === 'new' || popup.value === 'example' || popup.value === 'load') return h(WorkspaceDialog, { action: popup.value, headingId: 'cfg-workspace-dialog', examples: examples.map(e => ({ name:e.name, description:e.rows.map(([lhs,rhs])=>lhs+' → '+rhs).join('; ') })), decode:decodeCfg, onNew:()=>load(null), onExample:(i:number)=>load(i), onLoad:(value:object)=>hydrate(value as CfgDocument), onClose:()=>{popup.value=null;} });
       if (popup.value === 'tree') return h(PopupDialog, { title: 'Derivation tree', headingId: 'cfg-tree-heading', width: 1000, onClose: () => { popup.value = null; } }, {
         default: () => h('div', { class: 'cfg-dialog-body' }, [derivationPicker(), selectedDerivation.value ? renderTree(selectedDerivation.value.tree) : h('p', 'Test an accepted word to display its tree.')])
       });
-      return h(PopupDialog, { title: validation ? 'Grammar validation' : 'Replace grammar?', headingId: 'cfg-dialog-heading', width: 440,
-        onClose: () => { popup.value = null; } }, { default: () => h('div', { class: 'cfg-dialog-body' }, validation ? [
+      return h(PopupDialog, { title: 'Grammar validation', headingId: 'cfg-dialog-heading', width: 440,
+        onClose: () => { popup.value = null; } }, { default: () => h('div', { class: 'cfg-dialog-body' }, [
           ...(validated.value.issues.length ? validated.value.issues.map((issue, index) => h('div', { class: 'cfg-issue-row', key: index }, [
             h('span', (issue.rowId !== undefined ? 'Production ' + (rows.value.findIndex(row => row.id === issue.rowId) + 1) + ': ' : '') + issue.message),
             issue.rowId !== undefined ? button('Locate', () => locate(index)) : null
           ])) : [h('p', { class: 'cfg-valid' }, 'All structural checks pass.')])
-        ] : [
-          h('p', 'This replaces the current in-memory grammar.'),
-          h('div', { class: 'cfg-inline' }, [button('Cancel', () => { popup.value = null; }), button('Replace', () => load(pendingExample.value))])
         ]) });
     }
 
-    return () => h('div', { class: 'cfg-workspace' }, [
+    return () => !draft.ready.value ? h('p', { role:'status' }, 'Restoring local grammar…') : h('div', { class: 'cfg-workspace' }, [
       h('div', { class: 'cfg-main' }, [
         card('Productions', [
           h('div', { class: 'cfg-toolbar' }, [
@@ -197,10 +196,11 @@ export const ContextFreeGrammar = defineComponent({
         ]),
         analysisCard(),
         card('Workspace', [
-          h('select', { class: 'cfg-input', value: String(exampleIndex.value), 'aria-label': 'Choose example grammar',
-            onChange: (event: Event) => { exampleIndex.value = Number((event.target as HTMLSelectElement).value); } },
-            examples.map((example, index) => h('option', { value: String(index), key: index }, example.name))),
-          h('div', { class: 'cfg-inline' }, [button('Load example', () => requestLoad(exampleIndex.value)), button('New', () => requestLoad(null))])
+          button('New',()=>{popup.value='new';}),
+          button('Save',saveFile),
+          button('Load',()=>{popup.value='load';}),
+          button('Example',()=>{popup.value='example';}),
+          h('p',{role:'status',class:draft.status.value==='error'?'cfg-warning':'cfg-muted'},draft.status.value==='error'?draft.error.value:draft.status.value==='saving'?'Saving locally…':'✓ Saved locally')
         ])
       ]),
       renderPopup()

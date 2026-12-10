@@ -1,3 +1,4 @@
+import { instructionName } from '../../components/machines/instruction-name.ts';
 import { addState, removeState, type GraphMachine, type GraphDiagnostic, type State, type Point, type Transition } from '../../components/graph/model.ts';
 
 export type Mode = 'pda' | 'dpda' | '2pda';
@@ -57,7 +58,7 @@ export function diagnostics(machine: PdaMachine, mode: Mode): GraphDiagnostic[] 
   if (machine.states.filter(s => s.operation === 'START').length !== 1) issues.push({ message: 'Exactly one START is required.' });
   for (const s of machine.states) {
     const outgoing = machine.transitions.filter(t => t.from === s.id);
-    const problem = (message: string) => issues.push({ message: s.name + ' · ' + message, target: { kind: 'state', id: s.id } });
+    const problem = (message: string) => issues.push({ message: instructionName(s, machine.states) + ' · ' + message, target: { kind: 'state', id: s.id } });
     if (s.operation === 'PUSH' && !isSymbol(s.symbol)) problem('PUSH needs one stack character.');
     if (s.operation === 'PUSH' && outgoing.length !== 1) problem('PUSH needs exactly one exit.');
     if (s.operation === 'START' && !outgoing.length) problem('START needs an exit.');

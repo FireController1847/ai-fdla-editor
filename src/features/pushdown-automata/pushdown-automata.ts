@@ -1,8 +1,14 @@
 import { computed, defineComponent, h, ref, watch, type VNode } from 'vue';
+import { instructionName } from '../../components/machines/instruction-name.ts';
+import { decodePda, type PdaDocument } from '../../components/machines/machine-document.ts';
+import { pdaExamples } from './examples.ts';
 import type { NodeShape } from '../../components/graph/node-shape.ts';
 import { GraphCanvas, type ContextAction, type Selection, type Tool } from '../../components/graph/graph-canvas.ts';
 import { freePosition, removeEdge, snap, type GraphDiagnostic, type Point, type State } from '../../components/graph/model.ts';
 import { tapeStrip } from '../../components/machines/tape-strip.ts';
+import { WorkspaceDialog } from '../../components/workspace/workspace-dialog.ts';
+import { useDraft } from '../../components/workspace/use-draft.ts';
+import { downloadDocument } from '../../components/workspace/document.ts';
 import { PopupDialog } from '../../components/popup-dialog.ts';
 import { BLANK, OPERATIONS, branching, connect, deleteNode, diagnostics, emptyPda, examplePda, halt, place, simulate, stackAlphabet, sync,
   type Mode, type Operation, type PdaMachine, type PdaState } from './model.ts';
@@ -17,7 +23,7 @@ export const PushdownAutomata = defineComponent({
   setup() {
     const mode = ref<Mode>('pda');
     const machine = ref(examplePda('pda'));
-    const drafts: Partial<Record<Mode, PdaMachine>> = {};
+    const drafts = ref<Record<Mode, PdaMachine>>({ pda: machine.value, dpda: examplePda('dpda'), '2pda': examplePda('2pda') });
     const tool = ref<Tool>('select');
     const operation = ref<Operation>('READ');
     const selected = ref<Selection>(null);
@@ -28,7 +34,7 @@ export const PushdownAutomata = defineComponent({
     const step = ref(0);
     const focus = ref<Point | null>(null);
     const leftCollapsed = ref(false), rightCollapsed = ref(false);
-    const popup = ref<'properties' | 'validation' | 'table' | 'trace' | 'new' | 'example' | null>(null);
+    const popup = ref<'properties' | 'validation' | 'table' | 'trace' | 'new' | 'example' | 'load' | null>(null);
     const issues = computed(() => diagnostics(machine.value, mode.value));
     const result = computed(() => simulate(machine.value, mode.value, word.value));
     const current = computed(() => result.value.path[step.value]);
@@ -44,19 +50,23 @@ export const PushdownAutomata = defineComponent({
     const sourceState = computed(() => machine.value.states.find(s => s.id === source.value));
     const nameFor = (id: number) => {
       const node = machine.value.states.find(s => s.id === id);
-      return node ? node.name + ' ' + node.operation : '—';
+      return node ? instructionName(node,machine.value.states) : '—';
     };
     const button = (label: string, action: () => void, disabled = false, extra: Record<string, unknown> = {}) =>
       h('button', { class: 'graph-button', type: 'button', disabled, onClick: action, ...extra }, label);
     const card = (title: string, children: (VNode | null)[]) => h('section', { class: 'graph-card' }, [h('h3', title), ...children]);
     function choose(value: Tool) { tool.value = value; source.value = null; message.value = ''; }
-    function install(next: PdaMachine) { machine.value = next; selected.value = null; focus.value = null; choose('select'); step.value = 0; }
+    function install(next: PdaMachine) { machine.value = next; drafts.value[mode.value] = next; selected.value = null; focus.value = null; choose('select'); step.value = 0; }
     function switchMode(value: Mode) {
       if (value === mode.value) return;
-      drafts[mode.value] = machine.value;
+      drafts.value[mode.value] = machine.value;
       mode.value = value;
-      install(drafts[value] ?? examplePda(value));
+      install(drafts.value[value]);
     }
+    function encode() { return decodePda({format:'fdla-editor.workspace',version:1,kind:'pda',active:mode.value,variants:drafts.value}); }
+    function hydrate(value: PdaDocument) { drafts.value=value.variants; mode.value=value.active; install(value.variants[value.active]); }
+    const draft = useDraft('pushdown-automata', ()=>[mode.value,drafts.value], encode, decodePda, hydrate);
+    function saveFile() { try { downloadDocument(encode(), 'pushdown-automata.json'); message.value='JSON export requested.'; } catch(e) { message.value=e instanceof Error?e.message:String(e); } }
     function add(point: Point) {
       const state = place(machine.value, point, operation.value);
       if (!state) { message.value = 'Choose an open position; only one START and up to 64 states are allowed.'; return; }
@@ -107,7 +117,7 @@ export const PushdownAutomata = defineComponent({
       state.operation = value; sync(machine.value);
       message.value = '';
     }
-    function label(state: State) { return machine.value.states.find(s => s.id === state.id)?.operation ?? state.name; }
+    function label(state: State) { const node=machine.value.states.find(s=>s.id===state.id); return node ? instructionName(node,machine.value.states) : state.name; }
     function shape(state: State): NodeShape {
       const op = machine.value.states.find(s => s.id === state.id)?.operation;
       return op === 'PUSH' ? 'rectangle' : op === 'READ' || op === 'POP' ? 'diamond' : 'oval';
@@ -117,7 +127,7 @@ export const PushdownAutomata = defineComponent({
       if (!node || node.operation === 'START' || halt(node.operation)) return '';
       if (node.operation === 'PUSH') return node.symbol + (mode.value === '2pda' ? ' · S' + node.stack : '');
       if (node.operation === 'POP' && mode.value === '2pda') return 'S' + node.stack;
-      return node.name;
+      return '';
     }
     function locate(issue: GraphDiagnostic) {
       const target = issue.target;
@@ -135,7 +145,7 @@ export const PushdownAutomata = defineComponent({
     function properties(): (VNode | null)[] {
       const state = selectedState.value;
       if (state) return [
-        h('p', { class: 'graph-muted' }, state.name),
+        h('p', { class: 'graph-muted' }, nameFor(state.id)),
         h('label', 'Operation'),
         selectOperation(state.operation, op => setOperation(state, op), 'State operation'),
         mode.value === '2pda' && (state.operation === 'PUSH' || state.operation === 'POP') ? h('select', { class: 'graph-input', value: String(state.stack), 'aria-label': 'Stack',
@@ -210,15 +220,16 @@ export const PushdownAutomata = defineComponent({
     function dialog() {
       const p = popup.value;
       if (!p) return null;
-      const title = { properties: 'Instruction properties', validation: 'Graph validation', table: 'Transition table', trace: 'Trace table', new: 'Create new PDA?', example: 'Load example?' }[p];
+      if (p === 'new' || p === 'example' || p === 'load') return h(WorkspaceDialog, { action:p, headingId:'pda-workspace-dialog', examples:pdaExamples(mode.value), decode:decodePda, onNew:()=>install(emptyPda()), onExample:(i:number)=>{const e=pdaExamples(mode.value)[i]; install(e.create(mode.value)); word.value=e.word; }, onLoad:(value:object)=>hydrate(value as PdaDocument), onClose:()=>{popup.value=null;} });
+      const title = { properties: 'Instruction properties', validation: 'Graph validation', table: 'Transition table', trace: 'Trace table' }[p];
       return h(PopupDialog, { title, headingId: 'pda-dialog', width: p === 'table' || p === 'trace' ? 900 : 440, onClose: () => { popup.value = null; } }, {
-        default: () => h('div', { class: 'graph-dialog-body' }, p === 'properties' ? [...properties(), message.value ? h('p', { class: 'graph-warning' }, message.value) : null] : p === 'table' || p === 'trace' ? [table(p === 'trace')] : p === 'validation' ?
-          (issues.value.length ? issues.value.map((issue, i) => h('div', { class: 'graph-issue-row', key: i }, [h('span', issue.message), issue.target ? button('Locate', () => locate(issue)) : null])) : [h('p', { class: 'graph-valid' }, 'All structural checks pass.')]) :
-          [h('p', 'Replace the current in-memory machine for this variant?'), h('div', { class: 'graph-inline' }, [button('Cancel', () => { popup.value = null; }), button('Replace', () => { install(p === 'new' ? emptyPda() : examplePda(mode.value)); popup.value = null; })])])
+        default: () => h('div', { class: 'graph-dialog-body' }, p === 'properties' ? [...properties(), message.value ? h('p', { class: 'graph-warning' }, message.value) : null] : p === 'table' || p === 'trace' ? [table(p === 'trace')] :
+          (issues.value.length ? issues.value.map((issue, i) => h('div', { class: 'graph-issue-row', key: i }, [h('span', issue.message), issue.target ? button('Locate', () => locate(issue)) : null])) : [h('p', { class: 'graph-valid' }, 'All structural checks pass.')]))
+
       });
     }
 
-    return () => h('div', { class: 'pda-app' }, [
+    return () => !draft.ready.value ? h('p', {role:'status'}, 'Restoring local workspace…') : h('div', { class: 'pda-app' }, [
       h('div', { class: 'pda-variants', role: 'group', 'aria-label': 'PDA variant' }, modes.map(item => button(item.label, () => switchMode(item.id), false, { key: item.id, 'aria-pressed': mode.value === item.id, class: ['graph-button', mode.value === item.id && 'graph-tool-active'] }))),
       h('div', { class: ['graph-workspace', leftCollapsed.value && 'graph-left-collapsed', rightCollapsed.value && 'graph-right-collapsed'] }, [
         h('aside', { class: 'graph-sidebar graph-left', inert: leftCollapsed.value, 'aria-hidden': leftCollapsed.value }, [
@@ -234,7 +245,7 @@ export const PushdownAutomata = defineComponent({
               button('Δ Blank', () => { branchLabel.value = BLANK; })
             ]) : null
           ]),
-          card('Workspace', [button('New', () => { popup.value = 'new'; }), button('Example', () => { popup.value = 'example'; })])
+          card('Workspace', [button('New', () => { popup.value = 'new'; }), button('Save',saveFile), button('Load',()=>{popup.value='load';}), button('Example', () => { popup.value = 'example'; }), h('p',{role:'status',class:draft.status.value==='error'?'graph-warning':'graph-muted'},draft.status.value==='error'?draft.error.value:draft.status.value==='saving'?'Saving locally…':'✓ Saved locally')])
         ]),
         h('div', { class: 'graph-center' }, [
           h('div', { class: 'graph-canvas-header' }, [

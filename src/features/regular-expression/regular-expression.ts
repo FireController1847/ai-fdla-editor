@@ -2,6 +2,7 @@ import { computed, defineComponent, h, nextTick, ref } from 'vue';
 import { EMPTY_WORD, parseAlphabet, parseExpression, type Expression } from './expression.ts';
 import { accepts, compileExpression, enumerate } from './matcher.ts';
 import { renderExpressionTree } from './expression-tree.ts';
+import { WorkspaceDialog } from '../../components/workspace/workspace-dialog.ts';
 import './regular-expression.css';
 
 const examples = [
@@ -16,6 +17,7 @@ interface TestWord { id: number; word: string }
 export const RegularExpression = defineComponent({
   name: 'RegularExpression',
   setup() {
+    const exampleOpen = ref(false);
     const alphabetText = ref('ab');
     const source = ref('(a+b)*a');
     const editor = ref<HTMLTextAreaElement | null>(null);
@@ -124,7 +126,7 @@ export const RegularExpression = defineComponent({
           h('p', { id: 're-validation', role: 'status', class: parsed.value.error ? 're-error' : 're-valid' },
             parsed.value.error || 'Valid regular expression'),
           h('div', { class: 're-palette', role: 'group', 'aria-label': 'Example expressions' }, [
-            ...examples.map(example => toolButton(example.label, 'Load ' + example.source, () => chooseExample(example.source))),
+            toolButton('Example', 'Choose example expression', () => { exampleOpen.value = true; }),
             toolButton('Clear', 'Clear expression', () => { source.value = ''; focusSelection(0); })
           ])
         ]),
@@ -172,7 +174,8 @@ export const RegularExpression = defineComponent({
             !preview.value.words.length ? h('p', { class: 're-muted' }, 'No accepted words within this preview.') : null
           ]) : h('p', { class: 're-muted' }, 'Enter a valid expression to preview its language.')
         ])
-      ])
+      ]),
+      exampleOpen.value ? h(WorkspaceDialog, { action: 'example', headingId: 're-example-dialog', persistent: false, examples: examples.map(e => ({ name: e.label, description: e.source })), onExample: (i: number) => chooseExample(examples[i].source), onClose: () => { exampleOpen.value = false; } }) : null
     ]);
   }
 });
