@@ -57,7 +57,7 @@ The Regular Expression and Finite Automata applications are available as initial
 | **Post Machine** | Explore computation through queue-based READ and ADD operations. |
 | **Turing Machine** | Explore tape-based computation, state transitions, and the limits of what machines can decide. |
 
-The header displays the active application's name and version beside the FDLA Editor title. The site remembers the most recently selected application tab in local browser storage when available. The header offers System, Light, and Dark themes. System follows the operating system automatically; explicit choices are saved locally and restored when you return. The interface uses Fluent 2 Web Components and a shared visual language so the applications feel related while leaving room for their different interaction models.
+The header displays the active application's name and version beside the FDLA Editor title. The site remembers the most recently selected application tab in local browser storage when available. The header's Theme button opens a settings dialog with Follow system and explicit light/dark options. System follows the operating system automatically; explicit choices are saved locally and restored when you return. The interface uses Fluent 2 Web Components and a shared visual language so the applications feel related while leaving room for their different interaction models.
 
 ## Try it
 
@@ -87,6 +87,10 @@ npm run build
 The build checks TypeScript and writes the static site to `dist/`. Run `npm run typecheck` for type checking alone.
 
 GitHub Actions verifies the build automatically on every push. To publish a new snapshot, select **GitHub Actions** as the source under the repository's Pages settings, then run the [Deploy to GitHub Pages workflow](https://github.com/FireController1847/ai-fdla-editor/actions/workflows/deploy-pages.yml) manually. Generated files do not need to be committed, and no separate deployment branch is needed.
+
+## Workspace data
+
+The shared local IndexedDB storage layer is ready for future saved editor content. The current editors do not yet persist their work through it; theme and navigation preferences remain in browser local storage. See [workspace data](docs/workspace-data.md) for the storage API and recovery conventions.
 
 ## Project shape
 

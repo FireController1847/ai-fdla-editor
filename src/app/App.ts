@@ -1,6 +1,6 @@
 import { computed, defineComponent, h, ref } from 'vue';
 import { features } from '../features/feature-registry.ts';
-import { ThemePicker } from './theme-picker.ts';
+import { ThemeMenu, type ThemeMenuHandle } from './theme-menu.ts';
 import type { FeatureId } from '../features/feature-definitions.ts';
 
 const appIconUrl = new URL('../assets/app-icon.webp', import.meta.url).href;
@@ -22,6 +22,7 @@ const panelId = (id: FeatureId): string => `feature-panel-${id}`;
 export const App = defineComponent({
   name: 'App',
   setup() {
+    const themeMenu = ref<ThemeMenuHandle | null>(null);
     const activeId = ref<FeatureId>(restoreActiveTab());
     const activeFeature = computed(() => features.find(feature => feature.id === activeId.value));
 
@@ -68,7 +69,7 @@ export const App = defineComponent({
             h('span', { class: 'app-version', title: 'Application version' }, 'v' + activeFeature.value.version)
           ]) : null
         ]),
-        h(ThemePicker)
+        h('button', { type: 'button', class: 'theme-trigger', 'aria-haspopup': 'dialog', onClick: (event: MouseEvent) => themeMenu.value?.open(event.currentTarget) }, 'Theme')
       ]),
       h('nav', { class: 'app-navigation', 'aria-label': 'Formal language applications' }, [
         h('div', { class: 'app-tab-list', role: 'tablist', 'aria-label': 'Applications' },
@@ -86,6 +87,7 @@ export const App = defineComponent({
           }, feature.label))
         )
       ]),
+      h(ThemeMenu, { ref: themeMenu }),
       h('main', { class: 'app-workspace', 'aria-label': 'Editor workspace' },
         features.map(feature => h('section', {
           key: feature.id,

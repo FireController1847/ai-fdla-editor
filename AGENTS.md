@@ -8,3 +8,5 @@
 - Keep changes focused; do not add speculative features or test-only dependencies.
 - Register applications in `src/features/feature-definitions.ts` and `src/features/feature-registry.ts`. Keep each app's implementation in its own feature directory, with shared components under `src/components/`.
 - Follow `docs/app-versions.md`; update only affected app versions and their matching changelogs. Keep DPDA and 2PDA inside Pushdown Automata.
+
+- Keep persistent workspace writes behind `src/app/data/data-api.ts`; validate feature payloads before saving or hydrating. Use `PopupDialog` and `useDialog` for shared dialog behavior. See `docs/workspace-data.md`.

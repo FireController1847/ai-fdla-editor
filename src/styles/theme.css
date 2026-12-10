@@ -1,36 +1,17 @@
-/* Theme controls use the active Fluent palette, like the editor workspaces. */
-:root[data-theme='light'] { color-scheme: light; }
-:root[data-theme='dark'] { color-scheme: dark; }
+.theme-picker { display: grid; gap: 12px; }
+.theme-picker-field { display: grid; gap: 6px; color: var(--colorNeutralForeground2, GrayText); font-size: 12px; font-weight: 600; }
+.theme-picker-field select { width: 100%; color: var(--colorNeutralForeground1, CanvasText); font-size: 14px; font-weight: 400; }
+.theme-picker-roles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.theme-picker-system { display: flex; align-items: center; gap: 8px; color: var(--colorNeutralForeground1, CanvasText); cursor: pointer; }
+.theme-picker-system input { flex: 0 0 auto; margin: 0; accent-color: var(--colorBrandBackground, Highlight); }
+.theme-picker-system-label { min-width: 0; font-size: 13px; font-weight: 600; }
 
-.theme-picker {
-  margin-inline-start: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--colorNeutralForeground2, CanvasText);
-  font-size: 13px;
+@media (max-width: 560px) {
+  .theme-picker-roles { grid-template-columns: minmax(0, 1fr); }
 }
 
-.theme-picker select {
-  min-width: 88px;
-  padding: 6px 8px;
-  border: 1px solid var(--colorNeutralStroke1, GrayText);
-  border-radius: 4px;
-  color: var(--colorNeutralForeground1, CanvasText);
-  background: var(--colorNeutralBackground1, Canvas);
-  font: inherit;
-  cursor: pointer;
-}
-
-.theme-picker select:hover {
-  background: var(--colorNeutralBackground1Hover, ButtonFace);
-}
-
-.theme-picker select:focus-visible {
-  outline: 2px solid var(--colorBrandStroke1, Highlight);
-  outline-offset: 2px;
-}
-
-@media (max-width: 380px) {
-  .theme-picker > span { display: none; }
-}
+.theme-trigger { margin-inline-start: auto; }
+.theme-trigger, .theme-picker-field select { padding: 6px 10px; border: 1px solid var(--colorNeutralStroke1, GrayText); border-radius: 4px; background: var(--colorNeutralBackground1, Canvas); color: var(--colorNeutralForeground1, CanvasText); font: inherit; font-size: 13px; }
+.theme-trigger { cursor: pointer; }
+.theme-trigger:hover, .theme-picker-field select:hover { background: var(--colorNeutralBackground1Hover, ButtonFace); }
+.theme-trigger:focus-visible, .theme-picker select:focus-visible { outline: 2px solid var(--colorBrandStroke1, Highlight); outline-offset: 2px; }
