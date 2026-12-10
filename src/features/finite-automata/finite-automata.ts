@@ -24,6 +24,8 @@ export const FiniteAutomata = defineComponent({
     const message = ref('');
     const word = ref('aba');
     const step = ref(0);
+    const leftCollapsed = ref(false);
+    const rightCollapsed = ref(false);
     const validation = computed(() => issues(machine.value));
     const missing = computed(() => missingTransitions(machine.value));
     const result = computed(() => trace(machine.value, word.value));
@@ -188,8 +190,8 @@ export const FiniteAutomata = defineComponent({
       ]);
       return card('Properties', [h('p', { class: 'fa-muted' }, 'Select a state or transition to edit its properties.')]);
     }
-    return () => h('div', { class: 'fa-workspace' }, [
-      h('aside', { class: 'fa-sidebar fa-left', 'aria-label': 'Components and tools' }, [
+    return () => h('div', { class: ['fa-workspace', leftCollapsed.value && 'fa-left-collapsed', rightCollapsed.value && 'fa-right-collapsed'] }, [
+      h('aside', { id: 'fa-tools-sidebar', class: 'fa-sidebar fa-left', hidden: leftCollapsed.value, 'aria-label': 'Components and tools' }, [
         card('Components', [
           ...tools.map(item => button(item.icon + '  ' + item.label, () => chooseTool(item.id), false,
             { key: item.id, class: ['fa-button', 'fa-tool-button', tool.value === item.id && 'fa-tool-active'],
@@ -217,8 +219,20 @@ export const FiniteAutomata = defineComponent({
       ]),
       h('div', { class: 'fa-center' }, [
         h('div', { class: 'fa-canvas-header' }, [
-          h('strong', 'Graph'),
-          h('span', { class: 'fa-muted' }, machine.value.states.length + ' states · ' + machine.value.transitions.length + ' transitions')
+          h('div', { class: 'fa-header-info' }, [
+            h('strong', 'Graph'),
+            h('span', { class: 'fa-muted' }, machine.value.states.length + ' states · ' + machine.value.transitions.length + ' transitions')
+          ]),
+          h('div', { class: 'fa-sidebar-controls', role: 'group', 'aria-label': 'Sidebar visibility' }, [
+            button(leftCollapsed.value ? 'Show tools' : 'Hide tools', () => { leftCollapsed.value = !leftCollapsed.value; }, false, {
+              'aria-controls': 'fa-tools-sidebar', 'aria-expanded': !leftCollapsed.value,
+              title: leftCollapsed.value ? 'Expand left sidebar' : 'Collapse left sidebar'
+            }),
+            button(rightCollapsed.value ? 'Show properties' : 'Hide properties', () => { rightCollapsed.value = !rightCollapsed.value; }, false, {
+              'aria-controls': 'fa-properties-sidebar', 'aria-expanded': !rightCollapsed.value,
+              title: rightCollapsed.value ? 'Expand right sidebar' : 'Collapse right sidebar'
+            })
+          ])
         ]),
         h(GraphCanvas, {
           machine: machine.value, tool: tool.value, selection: selection.value,
@@ -240,7 +254,7 @@ export const FiniteAutomata = defineComponent({
           ])
         ])
       ]),
-      h('aside', { class: 'fa-sidebar fa-right', 'aria-label': 'Properties and tests' }, [
+      h('aside', { id: 'fa-properties-sidebar', class: 'fa-sidebar fa-right', hidden: rightCollapsed.value, 'aria-label': 'Properties and tests' }, [
         properties(),
         card('Automaton', [
           h('label', { for: 'fa-alphabet' }, 'Alphabet (Σ)'),

@@ -18,6 +18,9 @@ Use the left tools to place a state/final state or select a transition
 symbol and click its source and destination (twice on one state for a loop).
 Select mode supports dragging and keyboard movement. The right inspector
 edits the selected item and global alphabet and traces a complete word.
+The graph header provides independent Show/Hide tools and properties buttons.
+Collapsing a sidebar frees its space without resetting graph zoom, selection,
+or test state; both can be restored at any time.
 The class's minus and plus markers are shown alongside conventional start
 arrows and final rings.
 

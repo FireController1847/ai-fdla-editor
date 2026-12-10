@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.4.0
+
+- **Workspace:** Added independent collapsible tool and properties sidebars. The graph expands into freed space without changing its zoom or editor state.
+
 ## v0.3.0
 
 - **Canvas:** Added independent 25–300% graph zoom with a slider, increment buttons, and a 100% reset. Grid dots, states, arrows, and text scale together while sidebars and tables remain unchanged.
