@@ -1,5 +1,10 @@
 # Finite Automata
 
+## v0.10.0
+
+- **Editor:** Added inline selection editing, highlighted incomplete states and invalid edges, and a guided validation dialog with locate actions.
+- **Polish:** Smooth sidebar resizing, stable test controls, and grouped context menus.
+
 ## v0.9.0
 
 - **Workspace:** Move component properties, alphabet editing, and transition tables into shared on-demand dialogs. Simplify the persistent tools and testing panels.

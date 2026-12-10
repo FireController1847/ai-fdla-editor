@@ -69,3 +69,65 @@ export function toggleStart(machine: GraphMachine, id: number, multiple: boolean
   else if (!machine.starts.includes(id)) machine.starts.push(id);
   else if (machine.starts.length > 1) machine.starts = machine.starts.filter(start => start !== id);
 }
+
+export type GraphTarget = { kind: 'state'; id: number } | { kind: 'edge'; from: number; to: number };
+export interface GraphDiagnostic { message: string; target?: GraphTarget }
+
+// One source of truth for validation, test eligibility and canvas feedback.
+// TGs deliberately do not inherit FA's totality or determinism constraints.
+export function graphDiagnostics(machine: GraphMachine, kind: GraphRules['kind']): GraphDiagnostic[] {
+  const result: GraphDiagnostic[] = [];
+  const ids = new Set(machine.states.map(state => state.id));
+  const starts = new Set(machine.starts);
+  const alphabet = new Set(machine.alphabet);
+  if (!ids.size) result.push({ message: 'Add at least one state.' });
+  if ((kind === 'fa' ? starts.size !== 1 : starts.size < 1) ||
+      machine.starts.length !== starts.size || machine.starts.some(id => !ids.has(id))) {
+    result.push({ message: kind === 'fa' ? 'Exactly one start state is required.' : 'At least one valid start state is required.' });
+  }
+  const outgoing = new Map<number, Map<string, number>>();
+  const edges = new Map<string, { from: number; to: number; errors: string[] }>();
+  for (const t of machine.transitions) {
+    const counts = outgoing.get(t.from) ?? new Map<string, number>();
+    counts.set(t.symbol, (counts.get(t.symbol) ?? 0) + 1);
+    outgoing.set(t.from, counts);
+    const key = JSON.stringify([t.from, t.to]);
+    const entry = edges.get(key) ?? { from: t.from, to: t.to, errors: [] };
+    const errors = entry.errors;
+    if (!ids.has(t.from) || !ids.has(t.to)) errors.push('Connection has a missing endpoint.');
+    if (kind === 'fa' ? !alphabet.has(t.symbol) : Array.from(t.symbol).some(s => !alphabet.has(s))) {
+      errors.push('Invalid label: ' + displayLabel(t.symbol) + '.');
+    }
+    edges.set(key, entry);
+  }
+  if (kind === 'fa') {
+    for (const state of machine.states) {
+      const counts = outgoing.get(state.id);
+      const missing = machine.alphabet.filter(s => !counts?.has(s));
+      const repeated = machine.alphabet.filter(s => (counts?.get(s) ?? 0) > 1);
+      if (missing.length) result.push({ message: state.name + ' is missing: ' + missing.join(', ') + '.', target: { kind: 'state', id: state.id } });
+      if (repeated.length) result.push({ message: state.name + ' has multiple destinations for: ' + repeated.join(', ') + '.', target: { kind: 'state', id: state.id } });
+    }
+    for (const t of machine.transitions) {
+      if ((outgoing.get(t.from)?.get(t.symbol) ?? 0) > 1) {
+        edges.get(JSON.stringify([t.from, t.to]))?.errors.push('Multiple transitions for ' + displayLabel(t.symbol) + '.');
+      }
+    }
+  }
+  for (const { from, to, errors } of edges.values()) {
+    if (errors.length) result.push({ message: [...new Set(errors)].join(' '), target: { kind: 'edge', from, to } });
+  }
+  return result;
+}
+
+export function replaceLabel(machine: GraphMachine, rules: GraphRules, edge: Transition, input: string): string {
+  const next = rules.kind === 'tg' ? normalizeWord(input) : input;
+  if (next === edge.symbol) return '';
+  if (!machine.transitions.some(t => t.from === edge.from && t.to === edge.to && t.symbol === edge.symbol)) return 'Transition no longer exists.';
+  // Validate against a draft, preserving the original if the new label conflicts.
+  const draft: GraphMachine = { ...machine, transitions: machine.transitions.filter(t =>
+    !(t.from === edge.from && t.to === edge.to && t.symbol === edge.symbol)) };
+  const error = rules.connect(draft, edge.from, edge.to, next);
+  if (!error) machine.transitions = draft.transitions;
+  return error;
+}

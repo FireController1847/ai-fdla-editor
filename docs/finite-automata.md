@@ -67,3 +67,14 @@ alone in the test input denotes the empty word.
 
 State remains in memory across tab switches. Persistence, graph
 export, undo/redo and model conversion are outside this first release.
+
+## Quick editing and validation
+
+Select a state to change start/final designation or fill missing outgoing
+symbols in the compact details panel. Select an edge or its label to change
+or remove individual symbols; conflicting changes leave the original intact.
+Red dashed rings and exclamation marks identify incomplete states. The graph
+header's Check graph button lists structural issues and Locate centers a
+selected component. The button is also available when maximized. Detailed
+properties remain available by right-click or double-click. A rejected test
+word is not itself a structural defect.

@@ -192,3 +192,60 @@ body:has(.graph-maximized-dialog[open]) { overflow: hidden; }
 .graph-danger { color: var(--colorPaletteRedForeground1, #c42b1c); }
 .graph-canvas-footer { flex-wrap: wrap; }
 .graph-canvas-footer > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* Interaction polish: stable control dimensions and intentional motion. */
+.graph-workspace { --graph-motion: 180ms; --graph-ease: cubic-bezier(.2,.75,.3,1); }
+.graph-button, .graph-input, .graph-context-item {
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+.graph-button, .graph-input { min-height: 32px; }
+.graph-zoom-button, .graph-sidebar-controls .graph-button { min-height: 30px; }
+.graph-tool-button { font-weight: 500; }
+.graph-tool-active { font-weight: 500; }
+.graph-sidebar-controls .graph-button { white-space: nowrap; }
+.graph-validation-button { min-width: 104px; }
+.graph-canvas-footer { min-height: 48px; }
+.graph-canvas-footer > .graph-button { min-width: 85px; }
+.graph-zoom-value { min-width: 48px; }
+.graph-test-status { min-height: 34px; overflow-wrap: anywhere; }
+.graph-trace-status, .graph-next-label { min-height: 18px; overflow-wrap: anywhere; }
+.graph-label-list, .graph-missing-list { display: grid; gap: 6px; max-height: 160px; overflow: auto; padding: 3px; }
+.graph-label-editor > .graph-input { width: 0; }
+.graph-icon-button { min-width: 32px; padding: 4px 8px; }
+.graph-issue-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--colorNeutralStroke2, GrayText); font-size: 13px; }
+.graph-issue-row > span { min-width: 0; overflow-wrap: anywhere; }
+.graph-context-divider { flex: none; width: auto; border: 0; border-top: 1px solid var(--colorNeutralStroke2, GrayText); margin: 4px; }
+.graph-context-menu { animation: graph-menu-in 120ms ease-out; transform-origin: top left; }
+@keyframes graph-menu-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); } }
+.graph-state-circle, .graph-edge-line, .graph-edge-label-bg, .graph-final-ring { transition: fill 120ms ease, stroke 120ms ease, stroke-width 120ms ease; }
+.graph-invalid-ring { fill: none; stroke: var(--colorPaletteRedForeground1, #c42b1c); stroke-dasharray: 4 3; stroke-width: 2; pointer-events: none; }
+.graph-invalid-badge { pointer-events: none; }
+.graph-invalid-badge circle { fill: var(--colorPaletteRedForeground1, #c42b1c); }
+.graph-invalid-badge text { fill: var(--colorNeutralBackground1, Canvas); font-size: 13px; font-weight: 700; }
+.graph-edge.graph-invalid .graph-edge-line { stroke: var(--colorPaletteRedForeground1, #c42b1c); stroke-dasharray: 5 3; stroke-width: 2.5; }
+.graph-edge.graph-invalid .graph-edge-label-bg { stroke: var(--colorPaletteRedForeground1, #c42b1c); stroke-width: 2; }
+.graph-arrow-invalid { fill: var(--colorPaletteRedForeground1, #c42b1c); }
+@media (min-width: 1051px) {
+  .graph-workspace { grid-template-columns: 188px minmax(0, 1fr) 244px; column-gap: 0; transition: grid-template-columns var(--graph-motion) var(--graph-ease); }
+  .graph-workspace.graph-left-collapsed { grid-template-columns: 0px minmax(0, 1fr) 244px; }
+  .graph-workspace.graph-right-collapsed { grid-template-columns: 188px minmax(0, 1fr) 0px; }
+  .graph-workspace.graph-left-collapsed.graph-right-collapsed { grid-template-columns: 0px minmax(0, 1fr) 0px; }
+  .graph-left { grid-column: 1; grid-template-columns: 176px; }
+  .graph-center { grid-column: 2; }
+  .graph-right { grid-column: 3; grid-template-columns: 232px; justify-content: end; }
+  .graph-sidebar { grid-row: 1; overflow: clip; opacity: 1; transition: opacity var(--graph-motion) ease, visibility var(--graph-motion); }
+  .graph-center { grid-row: 1; }
+  .graph-left-collapsed .graph-left, .graph-right-collapsed .graph-right { opacity: 0; visibility: hidden; pointer-events: none; }
+}
+@media (max-width: 1050px) {
+  .graph-sidebar[inert] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-workspace, .graph-sidebar, .graph-button, .graph-input, .graph-context-item,
+  .graph-state-circle, .graph-edge-line, .graph-edge-label-bg, .graph-final-ring { transition: none; }
+  .graph-context-menu { animation: none; }
+}
+
+.graph-sidebar .graph-card { overflow-wrap: anywhere; }
+.graph-sidebar-controls .graph-button[aria-controls] { min-width: 94px; }
+.graph-workspace .graph-card:has(> .graph-missing-list) { border-color: var(--colorPaletteRedForeground1, #c42b1c); }

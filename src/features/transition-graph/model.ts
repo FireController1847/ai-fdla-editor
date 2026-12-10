@@ -1,4 +1,4 @@
-import { emptyGraph, normalizeWord, type GraphMachine, type GraphRules, type GraphTrace } from '../../components/graph/model.ts';
+import { graphDiagnostics, emptyGraph, normalizeWord, type GraphMachine, type GraphRules, type GraphTrace } from '../../components/graph/model.ts';
 
 export function exampleGraph(): GraphMachine {
   return {
@@ -17,13 +17,7 @@ export function exampleGraph(): GraphMachine {
   };
 }
 export function issues(machine: GraphMachine): string[] {
-  const result: string[] = [];
-  if (!machine.states.length) result.push('Add at least one state.');
-  if (!machine.starts.some(id => machine.states.some(s => s.id === id))) result.push('At least one start state is required.');
-  if (machine.transitions.some(t => Array.from(t.symbol).some(s => !machine.alphabet.includes(s)))) {
-    result.push('Every transition label must be a word over the alphabet or Λ.');
-  }
-  return result;
+  return graphDiagnostics(machine, 'tg').map(issue => issue.message);
 }
 export function connect(machine: GraphMachine, from: number, to: number, input: string): string {
   const symbol = normalizeWord(input);

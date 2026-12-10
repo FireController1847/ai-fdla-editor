@@ -1,5 +1,5 @@
 import { computed, defineComponent, h, nextTick, onMounted, onBeforeUnmount, ref, Teleport, useId, watch, type PropType } from 'vue';
-import { GRID, WIDTH, HEIGHT, RADIUS, displayLabel, type Point, type State, type GraphMachine } from './model.ts';
+import { GRID, WIDTH, HEIGHT, RADIUS, displayLabel, type Point, type State, type GraphMachine, type GraphDiagnostic, type GraphTarget } from './model.ts';
 import { routeEdges } from './routing.ts';
 import { useDialog } from '../use-dialog.ts';
 const MIN_ZOOM = 25;
@@ -7,14 +7,14 @@ const MAX_ZOOM = 300;
 const ZOOM_STEP = 25;
 
 export type Tool = 'select' | 'state' | 'final' | 'connect';
-export type Selection = { kind: 'state'; id: number } | { kind: 'edge'; from: number; to: number } | null;
+export type Selection = GraphTarget | null;
 export type ContextAction =
   | { kind: 'delete'; target: NonNullable<Selection> }
   | { kind: 'start' | 'toggle-final'; id: number }
   | { kind: 'remove-symbol'; from: number; to: number; symbol: string }
   | { kind: 'add'; point: Point; final: boolean };
 
-interface MenuItem { label: string; run: () => void; danger?: boolean; disabled?: boolean }
+interface MenuItem { label: string; run: () => void; danger?: boolean; disabled?: boolean; separatorBefore?: boolean }
 interface GraphMenu { x: number; y: number; heading: string; items: MenuItem[] }
 
 export const GraphCanvas = defineComponent({
@@ -23,6 +23,8 @@ export const GraphCanvas = defineComponent({
     machine: { type: Object as PropType<GraphMachine>, required: true },
     multipleStarts: { type: Boolean, default: false },
     graphName: { type: String, required: true },
+    diagnostics: { type: Array as PropType<readonly GraphDiagnostic[]>, required: true },
+    focusRequest: { type: Object as PropType<Point | null>, default: null },
     tool: { type: String as PropType<Tool>, required: true },
     selection: { type: Object as PropType<Selection>, default: null },
     connectFrom: { type: Number as PropType<number | null>, default: null },
@@ -31,6 +33,7 @@ export const GraphCanvas = defineComponent({
     onEdge: { type: Function as PropType<(from: number, to: number) => void>, required: true },
     onBackground: { type: Function as PropType<(point: Point) => void>, required: true },
     onMove: { type: Function as PropType<(id: number, point: Point) => void>, required: true },
+    onCheck: { type: Function as PropType<() => void>, required: true },
     onProperties: { type: Function as PropType<(target: NonNullable<Selection>, origin?: Element | null) => void>, required: true },
     onContextAction: { type: Function as PropType<(action: ContextAction) => void>, required: true }
   },
@@ -42,6 +45,20 @@ export const GraphCanvas = defineComponent({
     const svg = ref<SVGSVGElement | null>(null);
     const viewport = ref<HTMLDivElement | null>(null);
     const zoom = ref(100);
+    const stateErrors = computed(() => {
+      const map = new Map<number, string[]>();
+      for (const issue of props.diagnostics) if (issue.target?.kind === 'state') {
+        const id = issue.target.id; map.set(id, [...(map.get(id) ?? []), issue.message]);
+      }
+      return map;
+    });
+    const edgeErrors = computed(() => {
+      const map = new Map<string, string[]>();
+      for (const issue of props.diagnostics) if (issue.target?.kind === 'edge') {
+        const key = issue.target.from + ':' + issue.target.to; map.set(key, [...(map.get(key) ?? []), issue.message]);
+      }
+      return map;
+    });
     const frame = ref<HTMLDivElement | null>(null);
     const { dialog, open: openDialog } = useDialog({ autoOpen: false });
     const maximizeButton = ref<HTMLButtonElement | null>(null);
@@ -113,9 +130,9 @@ export const GraphCanvas = defineComponent({
         heading = state.name;
         items = [
           { label: 'Properties', run: () => { props.onProperties(target, origin); } },
-          { label: props.multipleStarts && props.machine.starts.includes(state.id) ? 'Remove start designation' : 'Set as start state (−)', disabled: props.machine.starts.includes(state.id) && (!props.multipleStarts || props.machine.starts.length === 1), run: action({ kind: 'start', id: state.id }) },
+          { separatorBefore: true, label: props.multipleStarts && props.machine.starts.includes(state.id) ? 'Remove start designation' : 'Set as start state (−)', disabled: props.machine.starts.includes(state.id) && (!props.multipleStarts || props.machine.starts.length === 1), run: action({ kind: 'start', id: state.id }) },
           { label: state.final ? 'Remove final designation' : 'Set as final state (+)', run: action({ kind: 'toggle-final', id: state.id }) },
-          { label: 'Delete state', danger: true, run: action({ kind: 'delete', target }) }
+          { separatorBefore: true, label: 'Delete state', danger: true, run: action({ kind: 'delete', target }) }
         ];
       } else if (target?.kind === 'edge') {
         const name = (id: number) => props.machine.states.find(s => s.id === id)?.name ?? '—';
@@ -123,8 +140,8 @@ export const GraphCanvas = defineComponent({
         const symbols = [...new Set(props.machine.transitions.filter(t => t.from === target.from && t.to === target.to).map(t => t.symbol))];
         items = [
           { label: 'Properties', run: () => { props.onProperties(target, origin); } },
-          ...symbols.map(symbol => ({ label: 'Remove label ' + displayLabel(symbol), run: action({ kind: 'remove-symbol', from: target.from, to: target.to, symbol }) })),
-          { label: 'Delete connection', danger: true, run: action({ kind: 'delete', target }) }
+          ...symbols.map((symbol, index) => ({ separatorBefore: index === 0, label: 'Remove label ' + displayLabel(symbol), run: action({ kind: 'remove-symbol', from: target.from, to: target.to, symbol }) })),
+          { separatorBefore: true, label: 'Delete connection', danger: true, run: action({ kind: 'delete', target }) }
         ];
       } else {
         const p = keyboard ? { ...center.value } : point(event);
@@ -132,7 +149,7 @@ export const GraphCanvas = defineComponent({
         items = [
           { label: 'Add state', disabled: outside, run: action({ kind: 'add', point: p, final: false }) },
           { label: 'Add final state', disabled: outside, run: action({ kind: 'add', point: p, final: true }) },
-          { label: 'Center graph', run: recenter },
+          { separatorBefore: true, label: 'Center graph', run: recenter },
           { label: 'Reset zoom', disabled: zoom.value === 100, run: () => setZoom(100) }
         ];
       }
@@ -164,11 +181,14 @@ export const GraphCanvas = defineComponent({
         onContextmenu: (event: MouseEvent) => event.preventDefault()
       }, [
         h('div', { class: 'graph-context-heading', role: 'presentation' }, current.heading),
-        ...current.items.map(item => h('button', {
-          key: item.label, type: 'button', role: 'menuitem', disabled: item.disabled,
-          class: ['graph-context-item', item.danger && 'graph-context-danger'],
-          onClick: () => { closeMenu(false); item.run(); }
-        }, item.label))
+        ...current.items.flatMap(item => [
+          ...(item.separatorBefore ? [h('hr', { class: 'graph-context-divider', role: 'separator', key: item.label + '-divider' })] : []),
+          h('button', {
+            key: item.label, type: 'button', role: 'menuitem', disabled: item.disabled,
+            class: ['graph-context-item', item.danger && 'graph-context-danger'],
+            onClick: () => { closeMenu(item.label !== 'Properties'); item.run(); }
+          }, item.label)
+        ])
       ]);
     }
 
@@ -225,6 +245,7 @@ export const GraphCanvas = defineComponent({
 
     function recenter(): void { center.value = graphCenter(); }
     watch(() => props.machine, () => { closeMenu(); recenter(); });
+    watch(() => props.focusRequest, request => { if (request) center.value = { ...request }; });
     onMounted(() => {
       document.addEventListener('pointerdown', outsideMenu, true);
       const element = viewport.value;
@@ -378,6 +399,10 @@ export const GraphCanvas = defineComponent({
         zoomButton('Reset', 'Reset graph zoom to 100%', 100, zoom.value === 100),
         h('button', { type: 'button', class: 'graph-button graph-zoom-button', onClick: recenter,
           title: 'Center the viewport on the automaton' }, 'Center graph'),
+        maximized.value ? h('button', {
+          type: 'button', class: ['graph-button', 'graph-validation-button', props.diagnostics.length ? 'graph-warning' : 'graph-valid'],
+          onClick: props.onCheck, title: 'Show graph validation'
+        }, props.diagnostics.length ? '⚠ Check graph' : '✓ Valid') : null,
         h('button', {
           ref: maximizeButton, type: 'button', class: 'graph-button graph-zoom-button graph-maximize-button',
           title: maximized.value ? 'Restore graph (Esc)' : 'Maximize graph',
@@ -408,22 +433,24 @@ export const GraphCanvas = defineComponent({
           h('pattern', { id: gridId, width: GRID, height: GRID, patternUnits: 'userSpaceOnUse' }, [
             h('circle', { cx: 0, cy: 0, r: 1.2, class: 'graph-grid-dot' })
           ]),
-          ...['normal', 'selected'].map(kind => h('marker', {
+          ...['normal', 'selected', 'invalid'].map(kind => h('marker', {
             id: arrowId(kind), markerWidth: 8, markerHeight: 8, refX: 7, refY: 4, orient: 'auto', markerUnits: 'userSpaceOnUse'
           }, [h('path', { d: 'M 0 0 L 8 4 L 0 8 Z', class: 'graph-arrow-' + kind })]))
         ]),
         h('rect', { width: WIDTH, height: HEIGHT, fill: 'url(#' + gridId + ')', class: 'graph-grid-background' }),
         ...routes.value.map(edge => {
           const selected = props.selection?.kind === 'edge' && props.selection.from === edge.from && props.selection.to === edge.to;
+          const errors = edgeErrors.value.get(edge.from + ':' + edge.to) ?? [];
+          const invalid = errors.length > 0;
           const label = edge.symbols.map(displayLabel).join(', ');
           const width = Math.max(25, Array.from(label).length * 8 + 12);
           const choose = (event: MouseEvent | KeyboardEvent) => {
             event.stopPropagation(); props.onEdge(edge.from, edge.to);
           };
-          return h('g', { key: edge.from + ':' + edge.to, class: ['graph-edge', selected && 'graph-selected'],
+          return h('g', { key: edge.from + ':' + edge.to, class: ['graph-edge', selected && 'graph-selected', invalid && 'graph-invalid'],
             role: 'button', tabindex: 0,
             'aria-label': 'Transition ' + label + ' from ' +
-              props.machine.states.find(s => s.id === edge.from)?.name + ' to ' + props.machine.states.find(s => s.id === edge.to)?.name,
+              props.machine.states.find(s => s.id === edge.from)?.name + ' to ' + props.machine.states.find(s => s.id === edge.to)?.name + (invalid ? '. ' + errors.join(' ') : ''),
             onClick: choose,
             onDblclick: (event: MouseEvent) => { event.stopPropagation(); if (props.tool === 'select') props.onProperties({ kind: 'edge', from: edge.from, to: edge.to }, event.currentTarget as Element); },
             onContextmenu: (event: MouseEvent) => openMenu(event, { kind: 'edge', from: edge.from, to: edge.to }),
@@ -432,8 +459,9 @@ export const GraphCanvas = defineComponent({
               if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(event); }
             }
           }, [
+            invalid ? h('title', errors.join(' ')) : null,
             h('path', { d: edge.path, class: 'graph-edge-hit' }),
-            h('path', { d: edge.path, class: 'graph-edge-line', 'marker-end': 'url(#' + arrowId(selected ? 'selected' : 'normal') + ')' }),
+            h('path', { d: edge.path, class: 'graph-edge-line', 'marker-end': 'url(#' + arrowId(invalid ? 'invalid' : selected ? 'selected' : 'normal') + ')' }),
             h('rect', { x: edge.label.x - width / 2, y: edge.label.y - 11, width, height: 22, rx: 4, class: 'graph-edge-label-bg' }),
             h('text', { x: edge.label.x, y: edge.label.y, class: 'graph-edge-label', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, label)
           ]);
@@ -441,9 +469,11 @@ export const GraphCanvas = defineComponent({
         ...props.machine.states.map(state => {
           const selected = props.selection?.kind === 'state' && props.selection.id === state.id;
           const start = props.machine.starts.includes(state.id);
+          const errors = stateErrors.value.get(state.id) ?? [];
+          const invalid = errors.length > 0;
           return h('g', { key: state.id, transform: 'translate(' + state.x + ' ' + state.y + ')',
-            class: ['graph-state', selected && 'graph-selected', props.connectFrom === state.id && 'graph-connecting', props.traceState === state.id && 'graph-trace-active'],
-            role: 'button', tabindex: 0, 'aria-label': state.name + (start ? ', start' : '') + (state.final ? ', accepting' : ''),
+            class: ['graph-state', selected && 'graph-selected', props.connectFrom === state.id && 'graph-connecting', props.traceState === state.id && 'graph-trace-active', invalid && 'graph-invalid'],
+            role: 'button', tabindex: 0, 'aria-label': state.name + (start ? ', start' : '') + (state.final ? ', accepting' : '') + (invalid ? '. ' + errors.join(' ') : ''),
             onContextmenu: (event: MouseEvent) => openMenu(event, { kind: 'state', id: state.id }),
             onDblclick: (event: MouseEvent) => { event.stopPropagation(); if (props.tool === 'select') props.onProperties({ kind: 'state', id: state.id }, event.currentTarget as Element); },
             onPointerdown: (event: PointerEvent) => begin(event, state),
@@ -451,10 +481,13 @@ export const GraphCanvas = defineComponent({
             onKeydown: (event: KeyboardEvent) => keyState(event, state)
           }, [
             start ? h('path', { d: 'M -77 0 H -37', class: 'graph-start-arrow', 'marker-end': 'url(#' + arrowId('normal') + ')' }) : null,
+            invalid ? h('title', errors.join(' ')) : null,
+            invalid ? h('circle', { r: RADIUS + 5, class: 'graph-invalid-ring' }) : null,
             h('circle', { r: RADIUS, class: 'graph-state-circle' }),
             state.final ? h('circle', { r: RADIUS - 5, class: 'graph-final-ring' }) : null,
             h('text', { y: 0, class: 'graph-state-name', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, state.name),
-            start || state.final ? h('text', { y: 19, class: 'graph-state-sign', 'text-anchor': 'middle' }, (start ? '−' : '') + (state.final ? '+' : '')) : null
+            start || state.final ? h('text', { y: 19, class: 'graph-state-sign', 'text-anchor': 'middle' }, (start ? '−' : '') + (state.final ? '+' : '')) : null,
+            invalid ? h('g', { class: 'graph-invalid-badge', transform: 'translate(29 -29)' }, [h('circle', { r: 10 }), h('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central' }, '!')]) : null
           ]);
         })
       ]),

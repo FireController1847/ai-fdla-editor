@@ -16,3 +16,11 @@ useDialog for native modal lifecycle. Each canvas has unique SVG and
 dialog identifiers, allowing both applications to remain mounted at once.
 Graphs remain independent in-memory workspaces; no persistent writes or
 data-schema migration is introduced.
+
+Quick selection editing and full properties dialogs share transactional label
+replacement. The shared `graphDiagnostics` function drives FA/TG validation,
+word-test eligibility, component warning outlines and the Check graph dialog.
+FA reports missing/duplicate outgoing symbols; TG permits absent transitions,
+null labels, and nondeterminism. Locate selects and centers a problematic
+component without modifying graph coordinates. Sidebar collapse animates only
+layout and appearance, never state coordinates or edge geometry.

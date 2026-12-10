@@ -1,5 +1,10 @@
 # Transition Graph
 
+## v0.3.0
+
+- **Editor:** Added inline word-label editing, graph validation feedback, and guided issue location.
+- **Polish:** Shared sidebar, context-menu, and dialog refinements.
+
 ## v0.2.0
 
 - **Editor:** Added a visual transition graph workspace using the shared graph infrastructure, with multiple start states, nondeterministic edges, word labels and null transitions.

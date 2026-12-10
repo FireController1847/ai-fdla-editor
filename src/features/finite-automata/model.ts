@@ -1,4 +1,4 @@
-import { GRID, WIDTH, HEIGHT, addState, freePosition, type GraphMachine, type GraphRules, type Point, type GraphTrace } from '../../components/graph/model.ts';
+import { graphDiagnostics, GRID, WIDTH, HEIGHT, addState, freePosition, type GraphMachine, type GraphRules, type Point, type GraphTrace } from '../../components/graph/model.ts';
 export function exampleMachine(): GraphMachine {
   return {
     alphabet: ['a', 'b'], starts: [0], nextId: 2,
@@ -24,22 +24,7 @@ export function missingTransitions(machine: GraphMachine): { from: number; symbo
     .filter(symbol => targetFor(machine, s.id, symbol) === null).map(symbol => ({ from: s.id, symbol })));
 }
 export function issues(machine: GraphMachine): string[] {
-  const result: string[] = [];
-  if (!machine.states.length) result.push('Add at least one state.');
-  if (machine.starts.length !== 1 || !machine.states.some(s => s.id === machine.starts[0])) result.push('Exactly one start state is required.');
-  const seen = new Set<string>();
-  for (const edge of machine.transitions) {
-    const key = JSON.stringify([edge.from, edge.symbol]);
-    if (!machine.alphabet.includes(edge.symbol) || !machine.states.some(s => s.id === edge.from) ||
-        !machine.states.some(s => s.id === edge.to) || seen.has(key)) {
-      result.push('Invalid or nondeterministic transition.');
-      break;
-    }
-    seen.add(key);
-  }
-  const missing = missingTransitions(machine);
-  if (missing.length) result.push(missing.length + ' missing state/symbol transition(s).');
-  return result;
+  return graphDiagnostics(machine, 'fa').map(issue => issue.message);
 }
 export function completeWithSink(machine: GraphMachine): boolean {
   const missing = missingTransitions(machine);

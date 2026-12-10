@@ -26,3 +26,11 @@ symbols per transition label, 512 characters per test word, a 1440 × 960
 logical grid with 24-unit snapping. These are interface limits rather
 than mathematical restrictions. No generalized regex-labeled edges,
 model conversion, persistent graph storage, or undo/redo in this pass.
+
+## Quick editing and validation
+
+Select an edge or label to edit existing word labels in the details panel.
+Press Enter or leave the field to apply; invalid edits preserve the old label.
+Check graph reports structural issues and Locate centers the affected item.
+Missing transitions, multiple start states, null transitions and nondeterminism
+are valid TG behavior and are not highlighted as errors.

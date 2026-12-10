@@ -1,8 +1,8 @@
 import { computed, defineComponent, h, ref, watch, type VNode } from 'vue';
 import { PopupDialog } from '../popup-dialog.ts';
 import { GraphCanvas, type ContextAction, type Selection, type Tool } from './graph-canvas.ts';
-import { GRID, WIDTH, HEIGHT, addState, displayLabel, emptyGraph, freePosition, parseAlphabet, removeEdge, removeState,
-  snap, toggleStart, type GraphMachine, type GraphRules, type Point } from './model.ts';
+import { GRID, WIDTH, HEIGHT, addState, displayLabel, emptyGraph, freePosition, graphDiagnostics, parseAlphabet, removeEdge, removeState, replaceLabel,
+  snap, toggleStart, type GraphMachine, type GraphRules, type Point, type Transition, type GraphDiagnostic } from './model.ts';
 import './graph.css';
 
 export interface DeterministicOperations {
@@ -31,16 +31,19 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
       const alphabetDraft = ref(machine.value.alphabet.join(' '));
       const message = ref('');
       const dialogError = ref('');
+      const quickError = ref('');
+      const focusRequest = ref<Point | null>(null);
       const word = ref(isFA ? 'aba' : 'aab');
       const step = ref(0);
       const leftCollapsed = ref(false);
       const rightCollapsed = ref(false);
-      const popup = ref<'properties' | 'table' | 'alphabet' | 'reset' | null>(null);
+      const popup = ref<'properties' | 'table' | 'alphabet' | 'reset' | 'validation' | null>(null);
       const replaceWithExample = ref(false);
       const nameDraft = ref('');
       const edgeLabelDraft = ref('');
       let popupTrigger: HTMLElement | SVGElement | null = null;
-      const validation = computed(() => rules.issues(machine.value));
+      const diagnostics = computed(() => graphDiagnostics(machine.value, rules.kind));
+      const validation = computed(() => diagnostics.value.map(issue => issue.message));
       const result = computed(() => rules.trace(machine.value, word.value));
       watch(result, () => { step.value = 0; });
       const activeState = computed(() => result.value.error ? null : result.value.states[step.value] ?? null);
@@ -48,6 +51,7 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         const selected = selection.value;
         return selected?.kind === 'state' ? machine.value.states.find(s => s.id === selected.id) : undefined;
       });
+      watch(selection, () => { quickError.value = ''; });
       const selectedEdge = computed(() => {
         const selected = selection.value;
         return selected?.kind === 'edge' ? machine.value.transitions.filter(t => t.from === selected.from && t.to === selected.to) : [];
@@ -75,10 +79,12 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         connectFrom.value = null;
         if (error) { message.value = error; selection.value = { kind: 'state', id: from }; return; }
         selection.value = { kind: 'edge', from, to: id };
+        rightCollapsed.value = false;
       }
       function onEdge(from: number, to: number): void {
         chooseTool('select');
         selection.value = { kind: 'edge', from, to };
+        rightCollapsed.value = false;
       }
       function place(point: Point, final = tool.value === 'final'): void {
         const state = addState(machine.value, point, final);
@@ -208,6 +214,75 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         }, [h('option', { value: '' }, '— Missing —'),
           ...machine.value.states.map(s => h('option', { value: String(s.id), key: s.id }, s.name))]);
       }
+      function labelEditor(edge: Transition, error: typeof quickError) {
+        const update = (event: Event) => {
+          const input = event.target as HTMLInputElement | HTMLSelectElement;
+          error.value = replaceLabel(machine.value, rules, edge, input.value);
+          if (error.value) input.value = isFA ? edge.symbol : displayLabel(edge.symbol);
+        };
+        const common = { class: 'graph-input', 'aria-label': 'Edit label ' + displayLabel(edge.symbol),
+          onChange: update };
+        return h('div', { class: 'graph-inline graph-label-editor', key: edge.symbol }, [
+          isFA ? h('select', { ...common, value: edge.symbol },
+            machine.value.alphabet.map(symbol => h('option', { value: symbol, key: symbol }, symbol)))
+            : h('input', { ...common, value: displayLabel(edge.symbol), maxlength: 64, spellcheck: false, placeholder: 'Λ',
+              onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); } }),
+          button('×', () => { error.value = ''; removeLabel(edge.from, edge.to, edge.symbol); }, false,
+            { title: 'Remove label ' + displayLabel(edge.symbol), 'aria-label': 'Remove label ' + displayLabel(edge.symbol), class: 'graph-button graph-icon-button' })
+        ]);
+      }
+      function inspectIssue(issue: GraphDiagnostic): void {
+        const target = issue.target;
+        if (!target) return;
+        chooseTool('select');
+        selection.value = target;
+        rightCollapsed.value = false;
+        const first = machine.value.states.find(s => s.id === (target.kind === 'state' ? target.id : target.from));
+        const second = target.kind === 'edge' ? machine.value.states.find(s => s.id === target.to) : first;
+        if (first && second) focusRequest.value = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+        closePopup();
+      }
+      function validationDetails() {
+        if (!diagnostics.value.length) return [h('p', { class: 'graph-valid' }, '✓ All structural checks pass.')];
+        return [
+          h('p', { class: 'graph-muted' }, 'Highlighted components need attention. Select an issue to locate it on the graph.'),
+          ...diagnostics.value.map((issue, index) => h('div', { class: 'graph-issue-row', key: index }, [
+            h('span', issue.message),
+            issue.target ? button('Locate', () => inspectIssue(issue)) : null
+          ]))
+        ];
+      }
+      function quickProperties() {
+        const state = selectedState.value;
+        const edge = selection.value;
+        const error = quickError.value;
+        const details = selection.value;
+        const more = details ? button('More properties…', () => openProperties(details)) : null;
+        if (state) {
+          const missing = deterministic ? machine.value.alphabet.filter(symbol => deterministic.targetFor(machine.value, state.id, symbol) === null) : [];
+          return card('Selected · ' + state.name, [
+            h('div', { class: 'graph-inline graph-wrap' }, [
+              h('label', { class: 'graph-check' }, [h('input', { type: 'checkbox', checked: machine.value.starts.includes(state.id),
+                disabled: machine.value.starts.includes(state.id) && (isFA || machine.value.starts.length === 1),
+                onChange: () => toggleStart(machine.value, state.id, !isFA) }), 'Start (−)']),
+              h('label', { class: 'graph-check' }, [h('input', { type: 'checkbox', checked: state.final,
+                onChange: (e: Event) => { state.final = (e.target as HTMLInputElement).checked; } }), 'Final (+)'])
+            ]),
+            missing.length ? h('div', { class: 'graph-missing-list' }, [
+              h('p', { class: 'graph-warning' }, 'Missing transitions'),
+              ...missing.map(symbol => h('div', { class: 'graph-property-row', key: symbol }, [h('code', symbol), destination(state.id, symbol)]))
+            ]) : null,
+            more
+          ]);
+        }
+        if (edge?.kind === 'edge') return card('Selected · ' + nameFor(edge.from) + ' → ' + nameFor(edge.to), [
+          h('p', { class: 'graph-muted' }, isFA ? 'Transition symbols' : 'Transition labels (Λ allowed)'),
+          h('div', { class: 'graph-label-list' }, selectedEdge.value.map(t => labelEditor(t, quickError))),
+          error ? h('p', { class: 'graph-warning', role: 'alert' }, error) : null,
+          more
+        ]);
+        return card('Selection', [h('p', { class: 'graph-muted' }, 'Click a state or transition to edit it here.')]);
+      }
       function properties() {
         const state = selectedState.value;
         if (state) return [
@@ -237,10 +312,7 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         const edge = selection.value;
         if (edge?.kind === 'edge') return [
           h('p', nameFor(edge.from) + ' → ' + nameFor(edge.to)),
-          ...selectedEdge.value.map(t => h('div', { class: 'graph-inline', key: t.symbol }, [
-            h('code', { class: 'graph-grow' }, displayLabel(t.symbol)),
-            button('Remove', () => removeLabel(t.from, t.to, t.symbol))
-          ])),
+          ...selectedEdge.value.map(t => labelEditor(t, dialogError)),
           ...(!isFA ? [
             h('label', { for: prefix + '-edge-label' }, 'Add label'),
             h('div', { class: 'graph-inline' }, [
@@ -275,10 +347,10 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         const current = popup.value;
         if (!current) return null;
         const title = current === 'properties' ? (selectedState.value ? 'State · ' + selectedState.value.name : 'Transition properties')
-          : current === 'table' ? 'Transition table' : current === 'alphabet' ? 'Alphabet (Σ)' : 'Replace current graph?';
+          : current === 'table' ? 'Transition table' : current === 'alphabet' ? 'Alphabet (Σ)' : current === 'validation' ? 'Graph validation' : 'Replace current graph?';
         return h(PopupDialog, { title, headingId: prefix + '-dialog', width: current === 'table' ? 760 : 420, returnFocus: popupTrigger, onClose: closePopup }, {
           default: () => h('div', { class: 'graph-dialog-body' }, [
-            ...(current === 'properties' ? properties() : current === 'table' ? [table()] : current === 'alphabet' ? [
+            ...(current === 'properties' ? properties() : current === 'table' ? [table()] : current === 'validation' ? validationDetails() : current === 'alphabet' ? [
               h('label', { for: prefix + '-alphabet' }, 'Individual letters or digits'),
               h('input', { id: prefix + '-alphabet', class: 'graph-input', value: alphabetDraft.value, maxlength: 64,
                 onInput: (e: Event) => { alphabetDraft.value = (e.target as HTMLInputElement).value; },
@@ -299,33 +371,22 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
           h('input', { class: 'graph-input', value: word.value, maxlength: 512, placeholder: 'Λ',
             'aria-label': 'Test word (Λ for null word)', spellcheck: false,
             onInput: (e: Event) => { word.value = (e.target as HTMLInputElement).value; } }),
-          h('p', { role: 'status', class: trace.error || !trace.accepted ? 'graph-warning' : 'graph-valid' },
+          h('p', { role: 'status', class: ['graph-test-status', trace.error || !trace.accepted ? 'graph-warning' : 'graph-valid'] },
             trace.error || (trace.accepted ? 'Accepted' : 'Rejected')),
-          hasPath ? h('p', { class: 'graph-muted' }, (isFA ? 'Step ' : 'Accepting path · step ') + step.value + '/' + trace.symbols.length + ' · ' + nameFor(trace.states[step.value])) : null,
-          hasPath ? h('div', { class: 'graph-trace-controls' }, [
-            button('↺', () => { step.value = 0; }, step.value === 0, { title: 'Reset trace', 'aria-label': 'Reset trace' }),
-            button('←', () => { step.value--; }, step.value === 0, { title: 'Previous step', 'aria-label': 'Previous step' }),
-            button('→', () => { step.value++; }, step.value >= trace.symbols.length, { title: 'Next step', 'aria-label': 'Next step' })
-          ]) : null,
-          hasPath && step.value < trace.symbols.length ? h('p', { class: 'graph-muted' }, 'Next: ' + displayLabel(trace.symbols[step.value])) : null,
-          !isFA && !trace.error && !trace.accepted ? h('p', { class: 'graph-muted' }, 'No accepting path.') : null
+          h('p', { class: 'graph-muted graph-trace-status' }, hasPath ? (isFA ? 'Step ' : 'Path · step ') + step.value + '/' + trace.symbols.length + ' · ' + nameFor(trace.states[step.value]) : 'No trace available.'),
+          h('div', { class: 'graph-trace-controls' }, [
+            button('↺', () => { step.value = 0; }, !hasPath || step.value === 0, { title: 'Reset trace', 'aria-label': 'Reset trace' }),
+            button('←', () => { step.value--; }, !hasPath || step.value === 0, { title: 'Previous step', 'aria-label': 'Previous step' }),
+            button('→', () => { step.value++; }, !hasPath || step.value >= trace.symbols.length, { title: 'Next step', 'aria-label': 'Next step' })
+          ]),
+          h('p', { class: 'graph-muted graph-next-label' }, hasPath && step.value < trace.symbols.length ? 'Next: ' + displayLabel(trace.symbols[step.value]) : '—')
         ]);
       }
       return () => h('div', { class: ['graph-workspace', leftCollapsed.value && 'graph-left-collapsed', rightCollapsed.value && 'graph-right-collapsed'] }, [
-        h('aside', { id: prefix + '-tools', class: 'graph-sidebar graph-left', hidden: leftCollapsed.value, 'aria-label': 'Graph tools' }, [
+        h('aside', { id: prefix + '-tools', class: 'graph-sidebar graph-left', inert: leftCollapsed.value, 'aria-hidden': leftCollapsed.value, 'aria-label': 'Graph tools' }, [
           card('Tools', [
             ...tools.map(item => button(item.icon + '  ' + item.label, () => chooseTool(item.id), false,
               { key: item.id, class: ['graph-button', 'graph-tool-button', tool.value === item.id && 'graph-tool-active'], 'aria-pressed': tool.value === item.id })),
-            ...(tool.value === 'connect' ? [
-              h('label', { for: prefix + '-label' }, isFA ? 'Symbol' : 'Label (Λ allowed)'),
-              isFA ? h('select', { id: prefix + '-label', class: 'graph-input', value: label.value,
-                onChange: (e: Event) => { label.value = (e.target as HTMLSelectElement).value; connectFrom.value = null; } },
-                machine.value.alphabet.map(symbol => h('option', { value: symbol, key: symbol }, symbol)))
-                : h('input', { id: prefix + '-label', class: 'graph-input', value: label.value, maxlength: 64, placeholder: 'Λ',
-                  onInput: (e: Event) => { label.value = (e.target as HTMLInputElement).value; connectFrom.value = null; } }),
-              h('p', { class: 'graph-muted', role: 'status' }, connectFrom.value === null ? 'Select source.' : 'From ' + nameFor(connectFrom.value) + ': select destination.'),
-              button('Cancel', () => { connectFrom.value = null; }, connectFrom.value === null)
-            ] : []),
             button('Place automatically', placeAutomatically)
           ]),
           card('Workspace', [
@@ -334,7 +395,17 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
             ...(deterministic ? [button('Complete with black hole', () => {
               message.value = deterministic.completeWithSink(machine.value) ? 'All transitions are defined.' : 'No room for another state.';
             }, !machine.value.states.length || !validation.value.length)] : [])
-          ])
+          ]),
+            ...(tool.value === 'connect' ? [card('Transition options', [
+              h('label', { for: prefix + '-label' }, isFA ? 'Symbol' : 'Label (Λ allowed)'),
+              isFA ? h('select', { id: prefix + '-label', class: 'graph-input', value: label.value,
+                onChange: (e: Event) => { label.value = (e.target as HTMLSelectElement).value; connectFrom.value = null; } },
+                machine.value.alphabet.map(symbol => h('option', { value: symbol, key: symbol }, symbol)))
+                : h('input', { id: prefix + '-label', class: 'graph-input', value: label.value, maxlength: 64, placeholder: 'Λ',
+                  onInput: (e: Event) => { label.value = (e.target as HTMLInputElement).value; connectFrom.value = null; } }),
+              h('p', { class: 'graph-muted', role: 'status' }, connectFrom.value === null ? 'Select source.' : 'From ' + nameFor(connectFrom.value) + ': select destination.'),
+              button('Cancel', () => { connectFrom.value = null; }, connectFrom.value === null)
+            ])] : []),
         ]),
         h('div', { class: 'graph-center' }, [
           h('div', { class: 'graph-canvas-header' }, [
@@ -343,33 +414,35 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
               h('span', { class: 'graph-muted' }, machine.value.states.length + ' states · ' + machine.value.transitions.length + ' transitions')
             ]),
             h('div', { class: 'graph-sidebar-controls' }, [
+              button(validation.value.length ? '⚠ Check graph' : '✓ Valid', () => { popup.value = 'validation'; }, false, { class: ['graph-button', 'graph-validation-button', validation.value.length ? 'graph-warning' : 'graph-valid'], title: validation.value.length ? validation.value.length + ' structural issue(s)' : 'All structural checks pass' }),
               button('Table', () => { popup.value = 'table'; }),
               button(leftCollapsed.value ? 'Show tools' : 'Hide tools', () => { leftCollapsed.value = !leftCollapsed.value; }, false,
                 { 'aria-controls': prefix + '-tools', 'aria-expanded': !leftCollapsed.value }),
-              button(rightCollapsed.value ? 'Show tests' : 'Hide tests', () => { rightCollapsed.value = !rightCollapsed.value; }, false,
+              button(rightCollapsed.value ? 'Show details' : 'Hide details', () => { rightCollapsed.value = !rightCollapsed.value; }, false,
                 { 'aria-controls': prefix + '-tests', 'aria-expanded': !rightCollapsed.value })
             ])
           ]),
           h(GraphCanvas, {
             machine: machine.value, graphName: rules.title, multipleStarts: !isFA, tool: tool.value, selection: selection.value,
-            connectFrom: connectFrom.value, traceState: activeState.value,
-            onState, onEdge, onBackground, onMove, onContextAction, onProperties: openProperties
+            connectFrom: connectFrom.value, traceState: activeState.value, diagnostics: diagnostics.value, focusRequest: focusRequest.value,
+            onState, onEdge, onBackground, onMove, onContextAction, onProperties: openProperties,
+            onCheck: () => { popup.value = 'validation'; }
           }),
           h('div', { class: 'graph-canvas-footer', role: 'status' }, [
             h('span', message.value || (tool.value === 'connect' ? (connectFrom.value === null ? 'Select source state.' : 'Select destination state.') : 'Right-click a component for actions · drag background to pan')),
-            selection.value ? button('Properties', () => { if (selection.value) openProperties(selection.value); }) : null
+            button('Properties', () => { if (selection.value) openProperties(selection.value); }, !selection.value)
           ])
         ]),
-        h('aside', { id: prefix + '-tests', class: 'graph-sidebar graph-right', hidden: rightCollapsed.value, 'aria-label': 'Alphabet and tests' }, [
+        h('aside', { id: prefix + '-tests', class: 'graph-sidebar graph-right', inert: rightCollapsed.value, 'aria-hidden': rightCollapsed.value, 'aria-label': 'Alphabet, tests and selection' }, [
           card('Graph settings', [
             h('div', { class: 'graph-inline graph-wrap' }, [
               h('span', { class: 'graph-grow' }, 'Σ = {' + machine.value.alphabet.join(', ') + '}'),
               button('Edit', openAlphabet)
             ]),
-            h('p', { role: 'status', class: validation.value.length ? 'graph-warning' : 'graph-valid' }, validation.value.length ? 'Incomplete' : 'Valid ' + rules.title.toLowerCase()),
-            ...validation.value.map(text => h('p', { class: 'graph-muted', key: text }, text))
+            h('p', { role: 'status', class: validation.value.length ? 'graph-warning' : 'graph-valid' }, validation.value.length ? validation.value.length + ' issue(s) · see Check graph' : 'All structural checks pass')
           ]),
-          testCard()
+          testCard(),
+          quickProperties()
         ]),
         renderPopup()
       ]);
