@@ -631,3 +631,12 @@ Temporary Items
 
 # Log files created by default by the nohup command
 nohup.out
+
+# FDLA Editor
+node_modules/
+dist/
+.cache/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example

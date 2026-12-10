@@ -1,0 +1,39 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  color: var(--colorNeutralForeground1, CanvasText);
+  background: var(--colorNeutralBackground1, Canvas);
+  font-family: var(--fontFamilyBase, "Segoe UI", system-ui, sans-serif);
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.app-header {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--colorNeutralStroke1, GrayText);
+  background: var(--colorNeutralBackground2, Canvas);
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.app-workspace {
+  flex: 1;
+  min-width: 0;
+}
