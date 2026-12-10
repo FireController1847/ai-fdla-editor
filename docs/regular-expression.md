@@ -20,3 +20,10 @@ length-first and bounded (0–6 symbols, 4096 candidate prefixes, 200
 results); a truncated preview is explicitly marked. The syntax tree is
 not a transition graph. The alphabet and workspace data are in-memory
 only and remain mounted across application tab switches.
+
+The shared three-column workspace places the alphabet and operators, New
+and Example on the left, the expression and selectable syntax tree in the
+center, and the overview, word tests and bounded language preview on the
+right. Both sidebars collapse. The center header opens the validation and
+larger tree dialogs. New clears the expression after confirmation; RE remains
+in memory only, with no Save/Load or autosave.

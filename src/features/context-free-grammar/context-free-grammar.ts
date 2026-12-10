@@ -187,7 +187,6 @@ export const ContextFreeGrammar = defineComponent({
           ]),
           h('p', { class: 'cfg-muted' }, 'S starts the grammar. Uppercase letters are nonterminals; other letters and digits are terminals. Commas separate alternatives; use Λ for the empty word.'),
           h('div', { class: 'cfg-production-list' }, rows.value.map(productionRow)),
-          button('+ Add production', addRow, rows.value.length >= MAX_ROWS, { class: 'cfg-button cfg-add' }),
           h('p', { class: 'cfg-muted', role: 'status' }, message.value || 'Enter adds another production row.')
         ])
       ]),

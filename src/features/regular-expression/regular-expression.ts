@@ -3,6 +3,8 @@ import { EMPTY_WORD, parseAlphabet, parseExpression, type Expression } from './e
 import { accepts, compileExpression, enumerate } from './matcher.ts';
 import { renderExpressionTree } from './expression-tree.ts';
 import { WorkspaceDialog } from '../../components/workspace/workspace-dialog.ts';
+import { PopupDialog } from '../../components/popup-dialog.ts';
+import '../../components/graph/graph.css';
 import './regular-expression.css';
 
 const examples = [
@@ -17,7 +19,8 @@ interface TestWord { id: number; word: string }
 export const RegularExpression = defineComponent({
   name: 'RegularExpression',
   setup() {
-    const exampleOpen = ref(false);
+    const popup = ref<'example' | 'new' | 'validation' | 'tree' | null>(null);
+    const leftCollapsed = ref(false), rightCollapsed = ref(false);
     const alphabetText = ref('ab');
     const source = ref('(a+b)*a');
     const editor = ref<HTMLTextAreaElement | null>(null);
@@ -83,99 +86,131 @@ export const RegularExpression = defineComponent({
         ? { label: 'Accepted', style: 'accepted' }
         : { label: 'Rejected', style: 'rejected' };
     }
-    const toolButton = (text: string, title: string, action: () => void, disabled = false) =>
-      h('button', { type: 'button', class: 're-button', title, onClick: action, disabled }, text);
-
-    return () => h('div', { class: 're-workspace' }, [
-      h('div', { class: 're-editor-column' }, [
-        h('section', { class: 're-card', 'aria-labelledby': 're-construction-heading' }, [
-          h('h3', { id: 're-construction-heading' }, 'Expression builder'),
+    const button = (label: string, action: () => void, disabled = false, extra: Record<string, unknown> = {}) =>
+      h('button', { type: 'button', class: 'graph-button', onClick: action, disabled, ...extra }, label);
+    function tree(inDialog = false) {
+      return parsed.value.tree
+        ? h('div', { class: 're-tree-scroll', tabindex: 0, 'aria-label': 'Scrollable expression structure' }, [
+          h('ul', { class: 're-tree' }, [renderExpressionTree(parsed.value.tree, node => {
+            if (inDialog) popup.value = null;
+            selectNode(node);
+          })])
+        ])
+        : h('p', { class: 'graph-muted re-empty-tree' }, 'Enter a valid expression to see its structure.');
+    }
+    function dialog() {
+      const action = popup.value;
+      if (!action) return null;
+      if (action === 'example' || action === 'new') return h(WorkspaceDialog, {
+        action, headingId: 're-workspace-dialog', persistent: false,
+        examples: examples.map(e => ({ name: e.label, description: e.source })),
+        onExample: (i: number) => chooseExample(examples[i].source),
+        onNew: () => { source.value = ''; focusSelection(0); },
+        onClose: () => { popup.value = null; }
+      });
+      return h(PopupDialog, {
+        title: action === 'tree' ? 'Expression structure' : 'Expression validation',
+        headingId: 're-preview-dialog', width: action === 'tree' ? 1000 : 440,
+        onClose: () => { popup.value = null; }
+      }, { default: () => h('div', { class: ['graph-dialog-body', action === 'tree' && 're-dialog-tree'] },
+        action === 'tree' ? [h('p', { class: 'graph-muted' }, 'Select a node to highlight its subexpression.'), tree(true)] :
+        [h('p', { class: parsed.value.error ? 'graph-warning' : 'graph-valid' }, alphabet.value.error || parsed.value.error || 'All structural checks pass.'),
+          parsed.value.error ? button(alphabet.value.error ? 'Edit alphabet' : 'Edit expression', () => {
+            popup.value = null;
+            if (alphabet.value.error) { leftCollapsed.value = false; void nextTick(() => document.getElementById('re-alphabet')?.focus()); }
+            else focusSelection(selection.start, selection.end);
+          }) : null]) });
+    }
+    return () => h('div', { class: ['graph-workspace', 're-workspace', leftCollapsed.value && 'graph-left-collapsed', rightCollapsed.value && 'graph-right-collapsed'] }, [
+      h('aside', { class: 'graph-sidebar graph-left', inert: leftCollapsed.value, 'aria-hidden': leftCollapsed.value, 'aria-label': 'Expression tools and workspace' }, [
+        h('section', { class: 'graph-card' }, [
+          h('h3', 'Tools'),
           h('label', { for: 're-alphabet' }, 'Alphabet (Σ)'),
-          h('input', {
-            id: 're-alphabet', class: 're-input', value: alphabetText.value,
-            maxlength: 64, spellcheck: false,
-            'aria-describedby': 're-alphabet-help re-alphabet-error',
-            'aria-invalid': !!alphabet.value.error,
-            onInput: (event: Event) => { alphabetText.value = (event.target as HTMLInputElement).value; }
-          }),
-          h('p', { id: 're-alphabet-help', class: 're-muted' }, 'Individual letters or digits, with optional spaces or commas.'),
-          h('p', { id: 're-alphabet-error', class: 're-error', role: 'status' }, alphabet.value.error),
-          h('div', { class: 're-palette', role: 'group', 'aria-label': 'Insert expression symbols' }, [
-            ...alphabet.value.symbols.map(symbol => toolButton(symbol, 'Insert ' + symbol, () => insert(symbol))),
-            toolButton(EMPTY_WORD, 'Null word', () => insert(EMPTY_WORD)),
-            toolButton('+', 'Union', () => insert('+')),
-            toolButton('*', 'Kleene closure', () => insert('*')),
-            toolButton('⁺', 'Positive closure', () => insert('⁺')),
-            toolButton('( )', 'Group selection or insert parentheses', () => insert('', true))
-          ]),
-          h('label', { for: 're-source' }, 'Regular expression'),
-          h('textarea', {
-            id: 're-source', ref: editor, class: 're-input re-source', value: source.value,
-            rows: 3, maxlength: 512, spellcheck: false,
-            'aria-describedby': 're-source-help re-validation',
-            'aria-invalid': !!parsed.value.error,
-            onInput: (event: Event) => {
-              source.value = (event.target as HTMLTextAreaElement).value;
-              rememberSelection();
-            },
-            onSelect: rememberSelection, onClick: rememberSelection,
-            onKeyup: rememberSelection, onBlur: rememberSelection
-          }),
-          h('p', { id: 're-source-help', class: 're-muted' },
-            'Precedence: closure, concatenation, then union. Concatenation is written by placing expressions next to each other.'),
-          h('p', { id: 're-validation', role: 'status', class: parsed.value.error ? 're-error' : 're-valid' },
-            parsed.value.error || 'Valid regular expression'),
-          h('div', { class: 're-palette', role: 'group', 'aria-label': 'Example expressions' }, [
-            toolButton('Example', 'Choose example expression', () => { exampleOpen.value = true; }),
-            toolButton('Clear', 'Clear expression', () => { source.value = ''; focusSelection(0); })
+          h('input', { id: 're-alphabet', class: 'graph-input', value: alphabetText.value, maxlength: 64, spellcheck: false,
+            'aria-describedby': 're-alphabet-help re-alphabet-error', 'aria-invalid': !!alphabet.value.error,
+            onInput: (event: Event) => { alphabetText.value = (event.target as HTMLInputElement).value; } }),
+          h('p', { id: 're-alphabet-help', class: 'graph-muted' }, 'Individual letters or digits.'),
+          h('p', { id: 're-alphabet-error', class: 'graph-warning re-error', role: 'status' }, alphabet.value.error),
+          h('div', { class: 're-palette', role: 'group', 'aria-label': 'Alphabet symbols' },
+            alphabet.value.symbols.map(symbol => button(symbol, () => insert(symbol), false, { title: 'Insert ' + symbol }))),
+          h('div', { class: 're-operator-list', role: 'group', 'aria-label': 'Expression operators' }, [
+            button('Λ  Null word', () => insert(EMPTY_WORD)),
+            button('+  Union', () => insert('+')),
+            button('*  Kleene closure', () => insert('*')),
+            button('⁺  Positive closure', () => insert('⁺')),
+            button('( )  Group selection', () => insert('', true))
           ])
         ]),
-        h('section', { class: 're-card', 'aria-labelledby': 're-tree-heading' }, [
-          h('h3', { id: 're-tree-heading' }, 'Expression structure'),
-          h('p', { class: 're-muted' }, 'Select any node to highlight its subexpression.'),
-          parsed.value.tree
-            ? h('div', { class: 're-tree-scroll' }, [h('ul', { class: 're-tree' }, [renderExpressionTree(parsed.value.tree, selectNode)])])
-            : h('p', { class: 're-muted' }, 'Enter a valid expression to see its structure.')
+        h('section', { class: 'graph-card' }, [
+          h('h3', 'Workspace'),
+          button('New', () => { popup.value = 'new'; }),
+          button('Example', () => { popup.value = 'example'; }),
+          h('p', { class: 'graph-muted' }, 'Expression and tests remain in memory.')
         ])
       ]),
-      h('div', { class: 're-analysis-column' }, [
-        h('section', { class: 're-card', 'aria-labelledby': 're-test-heading' }, [
+      h('div', { class: 'graph-center re-center', 'aria-label': 'Expression editor' }, [
+        h('div', { class: 'graph-canvas-header' }, [
+          h('strong', 'Expression'),
+          h('div', { class: 'graph-sidebar-controls' }, [
+            button(parsed.value.error ? '⚠ Check expression' : '✓ Valid', () => { popup.value = 'validation'; }, false,
+              { class: ['graph-button', parsed.value.error ? 'graph-warning' : 'graph-valid'] }),
+            button('Tree', () => { popup.value = 'tree'; }, !parsed.value.tree, { title: 'Preview expression tree' }),
+            button(leftCollapsed.value ? 'Show tools' : 'Hide tools', () => { leftCollapsed.value = !leftCollapsed.value; }),
+            button(rightCollapsed.value ? 'Show details' : 'Hide details', () => { rightCollapsed.value = !rightCollapsed.value; })
+          ])
+        ]),
+        h('div', { class: 're-center-body' }, [
+          h('label', { for: 're-source', class: 're-source-label' }, 'Regular expression'),
+          h('textarea', { id: 're-source', ref: editor, class: ['graph-input', 're-source', parsed.value.error && 'graph-missing'],
+            value: source.value, rows: 3, maxlength: 512, spellcheck: false,
+            'aria-describedby': 're-source-help re-validation', 'aria-invalid': !!parsed.value.error,
+            onInput: (event: Event) => { source.value = (event.target as HTMLTextAreaElement).value; rememberSelection(); },
+            onSelect: rememberSelection, onClick: rememberSelection, onKeyup: rememberSelection, onBlur: rememberSelection }),
+          h('p', { id: 're-source-help', class: 'graph-muted' }, 'Closure, concatenation, then union. Concatenation is implicit.'),
+          h('p', { id: 're-validation', role: 'status', class: parsed.value.error ? 'graph-warning' : 'graph-valid' }, parsed.value.error || 'Valid regular expression'),
+          h('section', { class: 're-structure', 'aria-labelledby': 're-tree-heading' }, [
+            h('h3', { id: 're-tree-heading' }, 'Expression structure'),
+            h('p', { class: 'graph-muted' }, 'Select a node to highlight its subexpression.'),
+            tree()
+          ])
+        ]),
+        h('div', { class: 'graph-canvas-footer' }, [h('span', 'Formal language notation · ' + source.value.length + ' / 512 characters')])
+      ]),
+      h('aside', { class: 'graph-sidebar graph-right', inert: rightCollapsed.value, 'aria-hidden': rightCollapsed.value, 'aria-label': 'Expression details and tests' }, [
+        h('section', { class: 'graph-card' }, [
+          h('h3', 'Expression overview'),
+          h('p', { class: 'graph-muted' }, 'Σ = ' + (alphabet.value.symbols.join(', ') || '∅')),
+          h('p', { class: parsed.value.error ? 'graph-warning' : 'graph-valid' }, parsed.value.error ? 'Check expression' : '✓ Valid')
+        ]),
+        h('section', { class: 'graph-card', 'aria-labelledby': 're-test-heading' }, [
           h('h3', { id: 're-test-heading' }, 'Test words'),
-          h('p', { class: 're-muted' }, 'Tests the entire word. An empty field or Λ represents the null word.'),
+          h('p', { class: 'graph-muted' }, 'Empty field or Λ = null word.'),
           h('div', { class: 're-tests' }, tests.value.map((test, index) => {
             const result = resultFor(test.word);
             return h('div', { class: 're-test-row', key: test.id }, [
-              h('input', {
-                class: 're-input re-word', value: test.word, maxlength: 512,
-                placeholder: 'Λ', spellcheck: false,
-                'aria-label': 'Test word ' + (index + 1),
-                onInput: (event: Event) => { test.word = (event.target as HTMLInputElement).value; }
-              }),
-              h('span', { class: ['re-result', 're-' + result.style], role: 'status' }, result.label),
-              toolButton('×', 'Remove test word ' + (index + 1), () => {
-                tests.value = tests.value.filter(item => item.id !== test.id);
-              })
+              h('input', { id: 're-test-' + test.id, class: 'graph-input re-word', value: test.word, maxlength: 512,
+                placeholder: 'Λ', spellcheck: false, 'aria-label': 'Test word ' + (index + 1),
+                onInput: (event: Event) => { test.word = (event.target as HTMLInputElement).value; } }),
+              button('×', () => { tests.value = tests.value.filter(item => item.id !== test.id); }, false, { title: 'Remove test word ' + (index+1), 'aria-label': 'Remove test word ' + (index+1) }),
+              h('span', { class: ['re-result', 're-' + result.style], role: 'status' }, result.label)
             ]);
           })),
-          toolButton('Add word', 'Add a test word', () => tests.value.push({ id: nextTestId++, word: '' }), tests.value.length >= 32)
+          button('Add word', () => { const id = nextTestId++; tests.value.push({ id, word: '' }); void nextTick(() => document.getElementById('re-test-' + id)?.focus()); }, tests.value.length >= 32)
         ]),
-        h('section', { class: 're-card', 'aria-labelledby': 're-language-heading' }, [
+        h('section', { class: 'graph-card', 'aria-labelledby': 're-language-heading' }, [
           h('h3', { id: 're-language-heading' }, 'Language preview'),
           h('label', { for: 're-max-length' }, 'Maximum word length: ' + maxLength.value),
-          h('input', {
-            id: 're-max-length', type: 'range', min: 0, max: 6, step: 1, value: maxLength.value,
-            onInput: (event: Event) => { maxLength.value = Number((event.target as HTMLInputElement).value); }
-          }),
-          h('p', { class: 're-muted' }, 'Accepted words within the selected length, in length-first order. This is a finite preview, not a finiteness test.'),
-          preview.value ? h('div', [
-            h('p', { role: 'status' }, preview.value.words.length + ' displayed' + (preview.value.truncated ? ' (preview limit reached)' : '')),
-            h('div', { class: 're-word-list' },
-              preview.value.words.map(word => h('code', { key: word, class: 're-word-chip' }, word || EMPTY_WORD))),
-            !preview.value.words.length ? h('p', { class: 're-muted' }, 'No accepted words within this preview.') : null
-          ]) : h('p', { class: 're-muted' }, 'Enter a valid expression to preview its language.')
+          h('input', { id: 're-max-length', type: 'range', min: 0, max: 6, step: 1, value: maxLength.value,
+            onInput: (event: Event) => { maxLength.value = Number((event.target as HTMLInputElement).value); } }),
+          h('p', { class: 'graph-muted' }, 'Bounded preview, not a finiteness test.'),
+          preview.value ? h('div', { class: 're-preview' }, [
+            h('p', { class: 'graph-muted', role: 'status' }, preview.value.words.length + ' displayed' + (preview.value.truncated ? ' (limit reached)' : '')),
+            h('div', { class: 're-word-list' }, preview.value.words.map(word => h('code', { key: word, class: 're-word-chip' }, word || EMPTY_WORD))),
+            !preview.value.words.length ? h('p', { class: 'graph-muted' }, 'No accepted words within this preview.') : null
+          ]) : h('p', { class: 'graph-muted' }, 'Enter a valid expression.')
         ])
       ]),
-      exampleOpen.value ? h(WorkspaceDialog, { action: 'example', headingId: 're-example-dialog', persistent: false, examples: examples.map(e => ({ name: e.label, description: e.source })), onExample: (i: number) => chooseExample(examples[i].source), onClose: () => { exampleOpen.value = false; } }) : null
+      dialog()
     ]);
   }
 });

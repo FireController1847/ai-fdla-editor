@@ -1,5 +1,9 @@
 # Post Machine
 
+## v0.4.0
+
+- **Examples:** Add aⁿbⁿaⁿ using queue rotations and distinct work markers.
+
 ## v0.3.0
 
 - **Examples:** Shared example selection dialog and multiple ready-to-use examples.

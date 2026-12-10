@@ -1,5 +1,9 @@
 # Context-Free Grammar
 
+## v0.6.1
+
+- **Polish:** Keep one Add production control in Tools; Enter remains a shortcut.
+
 ## v0.6.0
 
 - **Layout:** Reuse the shared collapsible three-column workspace, with tools, workspace and analysis on the left and symbols and derivation testing on the right.

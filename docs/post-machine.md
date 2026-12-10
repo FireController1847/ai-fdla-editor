@@ -27,3 +27,9 @@ The initial example recognizes even-length unary words; the graph can
 also append auxiliary characters for more complex computations.
 Drafts autosave through IndexedDB. JSON Save/Load includes store-only exclusions.
 READ and ADD are numbered within their own operation type in state ID order.
+
+The aⁿbⁿaⁿ example (n ≥ 0) uses a queue delimiter M and trailing-block
+marker C. An initial rotation classifies the input into a, b and C blocks;
+subsequent rotations remove one symbol from each block. It accepts when
+the delimiter is reached at the start of a round. Missing expected symbols
+reject. M and C are store-only, excluded from input.

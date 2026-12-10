@@ -1,5 +1,9 @@
 # Regular Expression
 
+## v0.3.0
+
+- **Layout:** Rebuild using shared collapsible sidebars, tools and workspace on the left, expression/tree center, overview and testing on the right; add validation and expanded tree dialogs.
+
 ## v0.2.1
 
 - **Examples:** Shared example selection dialog.
