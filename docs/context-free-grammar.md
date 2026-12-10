@@ -10,12 +10,15 @@ Commas or vertical bars separate alternatives, not symbols in a concatenation.
 Whitespace is ignored inside production alternatives. Use Λ for the null word
 (λ, ʌ and ε are also recognized). An empty editing field is an incomplete
 production, not an implicit null production. Duplicate alternatives are
-deduplicated in the parsed grammar. Declare individual symbols explicitly.
-Nonterminals are single uppercase letters in this initial editor, with S fixed
-as start; terminals are individual letters or digits disjoint from nonterminals.
-A declared nonterminal without productions is permitted; it may be unproductive.
+deduplicated in the parsed grammar. Nonterminals and terminals are inferred
+from production rows; S is the fixed start, uppercase letters are nonterminals,
+and other letters or digits are terminals. A referenced nonterminal without
+productions is permitted; it may be unproductive.
+For example, S → S, a has alternatives S and a and generates only a. To
+recognize one or more a symbols, use S → Sa, a or S → aS, a. S → SS, a
+also generates one or more a symbols, with ambiguous derivations.
 
-Structural validation identifies invalid production rows and symbol declarations.
+Structural validation identifies invalid production rows and symbol limits.
 The Check grammar dialog locates errors. Nullable, unproductive and unreachable
 sets are computed by fixed-point algorithms; a valid grammar can generate the
 empty language. These analysis results are not structural errors.
@@ -29,7 +32,7 @@ grammar ambiguity or enumerate all derivations. Word length is limited to
 A resource limit reports unknown, not rejected. Derivation display is limited
 to 300 production steps and 1,024 frontier symbols, independently of recognition.
 Additional UI limits: 64 rows, 128 distinct alternatives, 64 symbols per RHS,
-32 symbols per alphabet. All are implementation limits, not CFG restrictions.
+32 terminals and 32 nonterminals. All are implementation limits, not CFG restrictions.
 
 Uses the existing PopupDialog for confirmation and validation. Grammar state
 is independent of FA/TG and retained while switching tabs; persistence,

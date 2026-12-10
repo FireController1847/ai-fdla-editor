@@ -1,5 +1,10 @@
 # Context-Free Grammar
 
+## v0.3.0
+
+- **Editor:** Infer terminals and nonterminals from production rows; remove separate declarations and add a left-recursive example.
+- **Verification:** Cover direct and indirect recursion, unit cycles, and nullable productions with regression tests. Commas separate alternatives, not concatenated symbols.
+
 ## v0.2.0
 
 - **Editor:** Vertical production rows with editable symbol sets, comma-separated alternatives, null words and guided structural validation.

@@ -12,14 +12,27 @@ export interface GraphMachine {
   transitions: Transition[];
   nextId: number;
 }
-export function parseAlphabet(text: string): string[] {
-  const symbols = Array.from(text.replace(/[\s,]/gu, ''));
-  if (!symbols.length || symbols.length > 16) throw new Error('Enter 1–16 individual alphabet symbols.');
-  if (symbols.some(s => !/^[\p{L}\p{N}]$/u.test(s) || s === 'Λ' || s === 'ʌ')) {
-    throw new Error('Use letters or digits; the null-word marker and operators are not alphabet symbols.');
-  }
-  if (new Set(symbols).size !== symbols.length) throw new Error('Alphabet symbols must be unique.');
-  return symbols;
+export const MAX_ALPHABET = 16;
+export function isAlphabetSymbol(symbol: string): boolean {
+  return /^[\p{L}\p{N}]$/u.test(symbol) && symbol !== 'Λ' && symbol !== 'ʌ';
+}
+export function inferAlphabet(transitions: readonly Transition[]): string[] {
+  return [...new Set(transitions.flatMap(t => Array.from(t.symbol)))].sort();
+}
+export function labelIssue(kind: GraphRules['kind'], symbol: string): string {
+  const symbols = Array.from(symbol);
+  if (kind === 'fa' && symbols.length !== 1) return 'Enter exactly one letter or digit.';
+  if (symbols.length > 64) return 'Labels may contain at most 64 symbols.';
+  if (symbols.some(s => !isAlphabetSymbol(s))) return kind === 'fa' ? 'Use one letter or digit; null transitions are not allowed.' : 'Use letters or digits, or Λ for the null word.';
+  return '';
+}
+export function replaceTransitions(machine: GraphMachine, transitions: Transition[]): void {
+  // Alphabet is a derived snapshot, retained for compatibility with graph JSON v1.
+  machine.transitions = transitions;
+  machine.alphabet = inferAlphabet(transitions);
+}
+export function alphabetIssue(transitions: readonly Transition[]): string {
+  return inferAlphabet(transitions).length > MAX_ALPHABET ? 'Use at most 16 distinct alphabet symbols.' : '';
 }
 export function snap(point: Point): Point {
   return {
@@ -42,15 +55,15 @@ export function addState(machine: GraphMachine, point: Point, final = false): St
 }
 export function removeState(machine: GraphMachine, id: number): void {
   machine.states = machine.states.filter(s => s.id !== id);
-  machine.transitions = machine.transitions.filter(t => t.from !== id && t.to !== id);
+  replaceTransitions(machine, machine.transitions.filter(t => t.from !== id && t.to !== id));
   machine.starts = machine.starts.filter(start => start !== id);
   if (!machine.starts.length && machine.states.length) machine.starts = [machine.states[0].id];
 }
 export function emptyGraph(): GraphMachine {
-  return { alphabet: ['a', 'b'], states: [], starts: [], transitions: [], nextId: 0 };
+  return { alphabet: [], states: [], starts: [], transitions: [], nextId: 0 };
 }
 export const displayLabel = (label: string): string => label || 'Λ';
-export const normalizeWord = (word: string): string => word === 'Λ' || word === 'ʌ' ? '' : word;
+export const normalizeWord = (word: string): string => ['Λ', 'ʌ'].includes(word) ? '' : word;
 export interface GraphTrace { error: string; states: number[]; symbols: string[]; accepted: boolean }
 export interface GraphRules {
   kind: 'fa' | 'tg';
@@ -61,7 +74,7 @@ export interface GraphRules {
   trace(machine: GraphMachine, word: string): GraphTrace;
 }
 export function removeEdge(machine: GraphMachine, from: number, to: number, label?: string): void {
-  machine.transitions = machine.transitions.filter(t => !(t.from === from && t.to === to && (label === undefined || t.symbol === label)));
+  replaceTransitions(machine, machine.transitions.filter(t => !(t.from === from && t.to === to && (label === undefined || t.symbol === label))));
 }
 export function toggleStart(machine: GraphMachine, id: number, multiple: boolean): void {
   if (!machine.states.some(s => s.id === id)) return;
@@ -79,7 +92,9 @@ export function graphDiagnostics(machine: GraphMachine, kind: GraphRules['kind']
   const result: GraphDiagnostic[] = [];
   const ids = new Set(machine.states.map(state => state.id));
   const starts = new Set(machine.starts);
-  const alphabet = new Set(machine.alphabet);
+  const alphabet = inferAlphabet(machine.transitions);
+  if (kind === 'fa' && ids.size && !alphabet.length) result.push({ message: 'Add a transition to establish the input alphabet.' });
+  if (alphabet.length > MAX_ALPHABET) result.push({ message: 'Use at most 16 distinct alphabet symbols.' });
   if (!ids.size) result.push({ message: 'Add at least one state.' });
   if ((kind === 'fa' ? starts.size !== 1 : starts.size < 1) ||
       machine.starts.length !== starts.size || machine.starts.some(id => !ids.has(id))) {
@@ -95,7 +110,7 @@ export function graphDiagnostics(machine: GraphMachine, kind: GraphRules['kind']
     const entry = edges.get(key) ?? { from: t.from, to: t.to, errors: [] };
     const errors = entry.errors;
     if (!ids.has(t.from) || !ids.has(t.to)) errors.push('Connection has a missing endpoint.');
-    if (kind === 'fa' ? !alphabet.has(t.symbol) : Array.from(t.symbol).some(s => !alphabet.has(s))) {
+    if (labelIssue(kind, t.symbol)) {
       errors.push('Invalid label: ' + displayLabel(t.symbol) + '.');
     }
     edges.set(key, entry);
@@ -103,8 +118,8 @@ export function graphDiagnostics(machine: GraphMachine, kind: GraphRules['kind']
   if (kind === 'fa') {
     for (const state of machine.states) {
       const counts = outgoing.get(state.id);
-      const missing = machine.alphabet.filter(s => !counts?.has(s));
-      const repeated = machine.alphabet.filter(s => (counts?.get(s) ?? 0) > 1);
+      const missing = alphabet.filter(s => !counts?.has(s));
+      const repeated = alphabet.filter(s => (counts?.get(s) ?? 0) > 1);
       if (missing.length) result.push({ message: state.name + ' is missing: ' + missing.join(', ') + '.', target: { kind: 'state', id: state.id } });
       if (repeated.length) result.push({ message: state.name + ' has multiple destinations for: ' + repeated.join(', ') + '.', target: { kind: 'state', id: state.id } });
     }
@@ -125,9 +140,10 @@ export function replaceLabel(machine: GraphMachine, rules: GraphRules, edge: Tra
   if (next === edge.symbol) return '';
   if (!machine.transitions.some(t => t.from === edge.from && t.to === edge.to && t.symbol === edge.symbol)) return 'Transition no longer exists.';
   // Validate against a draft, preserving the original if the new label conflicts.
-  const draft: GraphMachine = { ...machine, transitions: machine.transitions.filter(t =>
-    !(t.from === edge.from && t.to === edge.to && t.symbol === edge.symbol)) };
+  const draft: GraphMachine = { ...machine };
+  replaceTransitions(draft, machine.transitions.filter(t =>
+    !(t.from === edge.from && t.to === edge.to && t.symbol === edge.symbol)));
   const error = rules.connect(draft, edge.from, edge.to, next);
-  if (!error) machine.transitions = draft.transitions;
+  if (!error) replaceTransitions(machine, draft.transitions);
   return error;
 }

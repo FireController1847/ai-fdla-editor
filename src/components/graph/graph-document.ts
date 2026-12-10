@@ -1,4 +1,4 @@
-import { GRID, WIDTH, HEIGHT, parseAlphabet, type GraphMachine, type GraphRules, type State, type Transition } from './model.ts';
+import { GRID, WIDTH, HEIGHT, inferAlphabet, alphabetIssue, labelIssue, type GraphMachine, type GraphRules, type State, type Transition } from './model.ts';
 
 export const GRAPH_FORMAT = 'fdla-editor.graph';
 export const GRAPH_VERSION = 1;
@@ -44,9 +44,8 @@ export function decodeGraph(value: unknown, kind: GraphKind): GraphDocument {
   if (envelope.format !== GRAPH_FORMAT || envelope.version !== GRAPH_VERSION) throw new Error('Unsupported FDLA graph format or version.');
   if (envelope.kind !== kind) throw new Error('This file belongs to the other graph editor.');
   const source = record(envelope.graph);
-  const alphabet = array(source.alphabet, 'Alphabet').map(s => string(s, 'Alphabet symbol'));
-  const checked = parseAlphabet(alphabet.join(''));
-  if (checked.length !== alphabet.length || checked.some((s, i) => s !== alphabet[i])) throw new Error('Invalid alphabet symbols.');
+  // Legacy v1 documents may declare unused alphabet symbols. The editable
+  // graph's alphabet is now inferred solely from its transition labels.
   const rawStates = array(source.states, 'States');
   if (rawStates.length > 64) throw new Error('At most 64 states are supported.');
   const states: State[] = rawStates.map(value => {
@@ -71,13 +70,16 @@ export function decodeGraph(value: unknown, kind: GraphKind): GraphDocument {
     const from = integer(t.from, 'Source ID'), to = integer(t.to, 'Destination ID');
     const symbol = string(t.symbol, 'Transition label');
     if (!ids.has(from) || !ids.has(to)) throw new Error('Transition endpoint does not exist.');
-    if (kind === 'fa' ? !alphabet.includes(symbol) :
-        Array.from(symbol).length > 64 || Array.from(symbol).some(s => !alphabet.includes(s))) throw new Error('Invalid transition label.');
+    const invalid = labelIssue(kind, symbol);
+    if (invalid) throw new Error(invalid);
     const key = JSON.stringify(kind === 'fa' ? [from, symbol] : [from, to, symbol]);
     if (used.has(key)) throw new Error(kind === 'fa' ? 'Duplicate or nondeterministic FA transition.' : 'Duplicate TG transition.');
     used.add(key);
     return { from, to, symbol };
   });
+  const limit = alphabetIssue(transitions);
+  if (limit) throw new Error(limit);
+  const alphabet = inferAlphabet(transitions);
   const nextId = integer(source.nextId, 'Next state ID');
   if (states.some(s => s.id >= nextId)) throw new Error('Next state ID must exceed existing IDs.');
   return { format: GRAPH_FORMAT, version: GRAPH_VERSION, kind, graph: { alphabet, states, starts, transitions, nextId } };

@@ -1,7 +1,7 @@
 import { computed, defineComponent, h, ref, shallowRef, watch, type VNode } from 'vue';
 import { PopupDialog } from '../popup-dialog.ts';
 import { GraphCanvas, type ContextAction, type Selection, type Tool } from './graph-canvas.ts';
-import { GRID, WIDTH, HEIGHT, addState, displayLabel, emptyGraph, freePosition, graphDiagnostics, parseAlphabet, removeEdge, removeState, replaceLabel,
+import { GRID, WIDTH, HEIGHT, addState, displayLabel, emptyGraph, freePosition, graphDiagnostics, removeEdge, removeState, replaceLabel,
   snap, toggleStart, type GraphMachine, type GraphRules, type Point, type Transition, type GraphDiagnostic } from './model.ts';
 import { downloadGraph, readGraphFile, type GraphDocument } from './graph-document.ts';
 import { useGraphDraft } from './graph-draft.ts';
@@ -30,7 +30,6 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
       const selection = ref<Selection>(null);
       const connectFrom = ref<number | null>(null);
       const label = ref('a');
-      const alphabetDraft = ref(machine.value.alphabet.join(' '));
       const message = ref('');
       const dialogError = ref('');
       const quickError = ref('');
@@ -39,7 +38,7 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
       const step = ref(0);
       const leftCollapsed = ref(false);
       const rightCollapsed = ref(false);
-      const popup = ref<'properties' | 'table' | 'alphabet' | 'reset' | 'validation' | 'load' | null>(null);
+      const popup = ref<'properties' | 'table' | 'reset' | 'validation' | 'load' | null>(null);
       const pendingGraph = shallowRef<GraphDocument | null>(null);
       const fileName = ref('');
       const readingFile = ref(false);
@@ -137,28 +136,9 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         dialogError.value = '';
         popup.value = 'properties';
       }
-      function openAlphabet(): void {
-        alphabetDraft.value = machine.value.alphabet.join(' ');
-        dialogError.value = '';
-        popup.value = 'alphabet';
-      }
-      function applyAlphabet(): void {
-        try {
-          const next = parseAlphabet(alphabetDraft.value);
-          if (machine.value.transitions.some(t => Array.from(t.symbol).some(s => !next.includes(s)))) {
-            dialogError.value = 'Remove transitions using the deleted symbols first.';
-            return;
-          }
-          machine.value.alphabet = next;
-          if (isFA && !next.includes(label.value)) label.value = next[0];
-          connectFrom.value = null;
-          closePopup();
-        } catch (error) { dialogError.value = error instanceof Error ? error.message : String(error); }
-      }
       function installMachine(next: GraphMachine): void {
         machine.value = next;
-        alphabetDraft.value = next.alphabet.join(' ');
-        label.value = next.alphabet[0];
+        label.value = next.alphabet[0] ?? (isFA ? 'a' : '');
         selection.value = null;
         focusRequest.value = null;
         step.value = 0;
@@ -263,17 +243,15 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
       }
       function labelEditor(edge: Transition, error: typeof quickError) {
         const update = (event: Event) => {
-          const input = event.target as HTMLInputElement | HTMLSelectElement;
+          const input = event.target as HTMLInputElement;
           error.value = replaceLabel(machine.value, rules, edge, input.value);
           if (error.value) input.value = isFA ? edge.symbol : displayLabel(edge.symbol);
         };
         const common = { class: 'graph-input', 'aria-label': 'Edit label ' + displayLabel(edge.symbol),
           onChange: update };
         return h('div', { class: 'graph-inline graph-label-editor', key: edge.symbol }, [
-          isFA ? h('select', { ...common, value: edge.symbol },
-            machine.value.alphabet.map(symbol => h('option', { value: symbol, key: symbol }, symbol)))
-            : h('input', { ...common, value: displayLabel(edge.symbol), maxlength: 64, spellcheck: false, placeholder: 'Λ',
-              onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); } }),
+          h('input', { ...common, value: displayLabel(edge.symbol), maxlength: isFA ? 2 : 128, spellcheck: false, placeholder: isFA ? 'a' : 'Λ',
+            onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); } }),
           button('×', () => { error.value = ''; removeLabel(edge.from, edge.to, edge.symbol); }, false,
             { title: 'Remove label ' + displayLabel(edge.symbol), 'aria-label': 'Remove label ' + displayLabel(edge.symbol), class: 'graph-button graph-icon-button' })
         ]);
@@ -360,17 +338,17 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         if (edge?.kind === 'edge') return [
           h('p', nameFor(edge.from) + ' → ' + nameFor(edge.to)),
           ...selectedEdge.value.map(t => labelEditor(t, dialogError)),
-          ...(!isFA ? [
-            h('label', { for: prefix + '-edge-label' }, 'Add label'),
+          ...[
+            h('label', { for: prefix + '-edge-label' }, isFA ? 'Add symbol' : 'Add label'),
             h('div', { class: 'graph-inline' }, [
-              h('input', { id: prefix + '-edge-label', class: 'graph-input', value: edgeLabelDraft.value, maxlength: 64, placeholder: 'Λ',
+              h('input', { id: prefix + '-edge-label', class: 'graph-input', value: edgeLabelDraft.value, maxlength: isFA ? 2 : 128, placeholder: isFA ? 'a' : 'Λ',
                 onInput: (e: Event) => { edgeLabelDraft.value = (e.target as HTMLInputElement).value; } }),
               button('Add', () => {
                 dialogError.value = rules.connect(machine.value, edge.from, edge.to, edgeLabelDraft.value);
                 if (!dialogError.value) edgeLabelDraft.value = '';
               })
             ])
-          ] : []),
+          ],
           button('Delete connection', deleteSelection, false, { class: 'graph-button graph-danger' })
         ];
         return [h('p', 'No component selected.')];
@@ -394,16 +372,10 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         const current = popup.value;
         if (!current) return null;
         const title = current === 'properties' ? (selectedState.value ? 'State · ' + selectedState.value.name : 'Transition properties')
-          : current === 'table' ? 'Transition table' : current === 'alphabet' ? 'Alphabet (Σ)' : current === 'validation' ? 'Graph validation' : current === 'load' ? 'Load graph' : 'Load example?';
+          : current === 'table' ? 'Transition table' : current === 'validation' ? 'Graph validation' : current === 'load' ? 'Load graph' : 'Load example?';
         return h(PopupDialog, { title, headingId: prefix + '-dialog', width: current === 'table' ? 760 : 420, returnFocus: popupTrigger, onClose: closePopup }, {
           default: () => h('div', { class: 'graph-dialog-body' }, [
-            ...(current === 'properties' ? properties() : current === 'table' ? [table()] : current === 'validation' ? validationDetails() : current === 'alphabet' ? [
-              h('label', { for: prefix + '-alphabet' }, 'Individual letters or digits'),
-              h('input', { id: prefix + '-alphabet', class: 'graph-input', value: alphabetDraft.value, maxlength: 64,
-                onInput: (e: Event) => { alphabetDraft.value = (e.target as HTMLInputElement).value; },
-                onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') applyAlphabet(); } }),
-              button('Apply', applyAlphabet)
-            ] : current === 'load' ? [
+            ...(current === 'properties' ? properties() : current === 'table' ? [table()] : current === 'validation' ? validationDetails() : current === 'load' ? [
               h('p', 'Choose a JSON file for this editor. Loading replaces the current graph and its local draft.'),
               h('label', { for: prefix + '-file' }, 'Graph JSON'),
               h('input', { id: prefix + '-file', type: 'file', accept: '.json,application/json', class: 'graph-input graph-file-input',
@@ -459,14 +431,12 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
           ]),
           ...(deterministic ? [card('Actions', [button('Complete with black hole', () => {
             message.value = deterministic.completeWithSink(machine.value) ? 'All transitions are defined.' : 'No room for another state.';
-          }, !machine.value.states.length || !validation.value.length)])] : []),
+          }, !machine.value.states.length || !machine.value.alphabet.length || !validation.value.length)])] : []),
             ...(tool.value === 'connect' ? [card('Transition options', [
               h('label', { for: prefix + '-label' }, isFA ? 'Symbol' : 'Label (Λ allowed)'),
-              isFA ? h('select', { id: prefix + '-label', class: 'graph-input', value: label.value,
-                onChange: (e: Event) => { label.value = (e.target as HTMLSelectElement).value; connectFrom.value = null; } },
-                machine.value.alphabet.map(symbol => h('option', { value: symbol, key: symbol }, symbol)))
-                : h('input', { id: prefix + '-label', class: 'graph-input', value: label.value, maxlength: 64, placeholder: 'Λ',
-                  onInput: (e: Event) => { label.value = (e.target as HTMLInputElement).value; connectFrom.value = null; } }),
+              h('input', { id: prefix + '-label', class: 'graph-input', value: label.value, maxlength: isFA ? 2 : 128, placeholder: isFA ? 'a' : 'Λ', spellcheck: false,
+                onInput: (e: Event) => { label.value = (e.target as HTMLInputElement).value; } }),
+              h('p', { class: 'graph-muted' }, 'New symbols extend the inferred alphabet.'),
               h('p', { class: 'graph-muted', role: 'status' }, connectFrom.value === null ? 'Select source.' : 'From ' + nameFor(connectFrom.value) + ': select destination.'),
               button('Cancel', () => { connectFrom.value = null; }, connectFrom.value === null)
             ])] : []),
@@ -500,10 +470,8 @@ export function createGraphWorkspace(name: string, rules: GraphRules, determinis
         ]),
         h('aside', { id: prefix + '-tests', class: 'graph-sidebar graph-right', inert: rightCollapsed.value, 'aria-hidden': rightCollapsed.value, 'aria-label': 'Alphabet, tests and selection' }, [
           card('Graph settings', [
-            h('div', { class: 'graph-inline graph-wrap' }, [
-              h('span', { class: 'graph-grow' }, 'Σ = {' + machine.value.alphabet.join(', ') + '}'),
-              button('Edit', openAlphabet)
-            ]),
+            h('p', { class: 'graph-muted' }, 'Inferred alphabet'),
+            h('p', { class: 'graph-grow' }, machine.value.alphabet.length ? 'Σ = {' + machine.value.alphabet.join(', ') + '}' : 'Σ = ∅'),
             h('p', { role: 'status', class: validation.value.length ? 'graph-warning' : 'graph-valid' }, validation.value.length ? validation.value.length + ' issue(s) · see Check graph' : 'All structural checks pass')
           ]),
           testCard(),

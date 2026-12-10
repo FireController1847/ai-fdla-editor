@@ -1,8 +1,8 @@
-import { graphDiagnostics, emptyGraph, normalizeWord, type GraphMachine, type GraphRules, type GraphTrace } from '../../components/graph/model.ts';
+import { graphDiagnostics, alphabetIssue, labelIssue, replaceTransitions, emptyGraph, normalizeWord, type GraphMachine, type GraphRules, type GraphTrace } from '../../components/graph/model.ts';
 
 export function exampleGraph(): GraphMachine {
   return {
-    ...emptyGraph(), starts: [0], nextId: 3,
+    ...emptyGraph(), alphabet: ['a', 'b'], starts: [0], nextId: 3,
     states: [
       { id: 0, name: 'q0', x: 480, y: 480, final: false },
       { id: 1, name: 'q1', x: 720, y: 480, final: false },
@@ -22,10 +22,13 @@ export function issues(machine: GraphMachine): string[] {
 export function connect(machine: GraphMachine, from: number, to: number, input: string): string {
   const symbol = normalizeWord(input);
   if (!machine.states.some(s => s.id === from) || !machine.states.some(s => s.id === to)) return 'Select existing states.';
-  if (Array.from(symbol).length > 64) return 'Labels may contain at most 64 symbols.';
-  if (Array.from(symbol).some(s => !machine.alphabet.includes(s))) return 'Use a word over the alphabet or Λ.';
+  const invalid = labelIssue('tg', symbol);
+  if (invalid) return invalid;
   if (machine.transitions.some(t => t.from === from && t.to === to && t.symbol === symbol)) return 'That transition already exists.';
-  machine.transitions.push({ from, to, symbol });
+  const transitions = [...machine.transitions, { from, to, symbol }];
+  const limit = alphabetIssue(transitions);
+  if (limit) return limit;
+  replaceTransitions(machine, transitions);
   return '';
 }
 

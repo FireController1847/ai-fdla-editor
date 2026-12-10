@@ -1,5 +1,9 @@
 # Finite Automata
 
+## v0.12.0
+
+- **Editor:** Infer the alphabet from transition symbols; enter new symbols directly when creating or editing edges. Continue validating every state against the inferred alphabet.
+
 ## v0.11.0
 
 - **Workspace:** Export and import versioned FA JSON documents, and automatically restore and save the active draft through the shared IndexedDB workspace API. Added revision conflict handling and local save status.

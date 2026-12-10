@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "webpack serve --config webpack.config.mts --disable-interpret --mode development",
+    "test": "node --test",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
     "build": "npm run typecheck && webpack --config webpack.config.mts --disable-interpret --mode production",
     "pages:prepare": "npm run build"

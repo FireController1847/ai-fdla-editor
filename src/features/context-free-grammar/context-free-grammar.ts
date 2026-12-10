@@ -5,17 +5,16 @@ import { membership } from './membership.ts';
 import './context-free-grammar.css';
 
 const examples = [
-  { name: 'Simple productions', terminals: 'a', nonterminals: 'S A', rows: [['S', 'A, a'], ['A', 'a']], word: 'a' },
-  { name: 'Equal a and b blocks', terminals: 'a b', nonterminals: 'S', rows: [['S', 'aSb, Λ']], word: 'aabb' },
-  { name: 'Ambiguous grammar', terminals: 'a', nonterminals: 'S', rows: [['S', 'SS, a']], word: 'aaa' },
-  { name: 'Unit and null productions', terminals: 'a b', nonterminals: 'S A B', rows: [['S', 'AB'], ['A', 'aA, Λ'], ['B', 'b']], word: 'aab' }
+  { name: 'Simple productions', rows: [['S', 'A, a'], ['A', 'a']], word: 'a' },
+  { name: 'Equal a and b blocks', rows: [['S', 'aSb, Λ']], word: 'aabb' },
+  { name: 'One or more a (left recursion)', rows: [['S', 'Sa, a']], word: 'aaaaaaa' },
+  { name: 'Ambiguous grammar', rows: [['S', 'SS, a']], word: 'aaa' },
+  { name: 'Unit and null productions', rows: [['S', 'AB'], ['A', 'aA, Λ'], ['B', 'b']], word: 'aab' }
 ];
 
 export const ContextFreeGrammar = defineComponent({
   name: 'ContextFreeGrammar',
   setup() {
-    const terminals = ref(examples[0].terminals);
-    const nonterminals = ref(examples[0].nonterminals);
     const rows = ref<ProductionRow[]>([]);
     let nextId = 1;
     const word = ref(examples[0].word);
@@ -25,7 +24,7 @@ export const ContextFreeGrammar = defineComponent({
     const popup = ref<'replace' | 'validation' | null>(null);
     const pendingExample = ref<number | null>(null);
     const exampleIndex = ref(0);
-    const validated = computed(() => validate(terminals.value, nonterminals.value, rows.value));
+    const validated = computed(() => validate(rows.value));
     const analysis = computed(() => validated.value.grammar ? summarize(validated.value.grammar) : null);
     const result = computed(() => validated.value.grammar ? membership(validated.value.grammar, word.value) : null);
     const currentStep = computed(() => result.value?.steps[step.value]);
@@ -33,8 +32,6 @@ export const ContextFreeGrammar = defineComponent({
 
     function load(index: number | null): void {
       const example = index === null ? null : examples[index];
-      terminals.value = example?.terminals ?? 'a b';
-      nonterminals.value = example?.nonterminals ?? START;
       rows.value = (example?.rows ?? [['S', '']]).map(([lhs, rhs]) => ({ id: nextId++, lhs, rhs }));
       word.value = example?.word ?? '';
       selectedRow.value = null;
@@ -54,7 +51,7 @@ export const ContextFreeGrammar = defineComponent({
     }
     function addRow(): void {
       if (rows.value.length >= MAX_ROWS) return;
-      const candidates = Array.from(nonterminals.value.replace(/[\s,]/gu, ''));
+      const candidates = [...validated.value.nonterminals, ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
       const lhs = candidates.find(s => !rows.value.some(row => row.lhs === s)) ?? START;
       const row = { id: nextId++, lhs, rhs: '' };
       rows.value.push(row);
@@ -76,10 +73,6 @@ export const ContextFreeGrammar = defineComponent({
       if (!issue) return;
       popup.value = null;
       if (issue.rowId !== undefined) focusRow(issue.rowId);
-      else if (issue.field) {
-        const id = 'cfg-' + issue.field;
-        void nextTick(() => document.getElementById(id)?.focus());
-      }
     }
 
     const button = (label: string, action: () => void, disabled = false, extra: Record<string, unknown> = {}) =>
@@ -87,16 +80,6 @@ export const ContextFreeGrammar = defineComponent({
     const card = (heading: string, children: (VNode | null)[]) =>
       h('section', { class: 'cfg-card' }, [h('h3', heading), ...children]);
 
-    function symbolField(label: string, field: 'terminals' | 'nonterminals', value: string, update: (value: string) => void) {
-      const errors = validated.value.issues.filter(issue => issue.field === field);
-      return h('div', { class: 'cfg-field' }, [
-        h('label', { for: 'cfg-' + field }, label),
-        h('input', { id: 'cfg-' + field, class: ['cfg-input', errors.length && 'cfg-invalid'], value, maxlength: 128, spellcheck: false,
-          'aria-invalid': errors.length > 0, 'aria-describedby': errors.length ? 'cfg-' + field + '-error' : undefined,
-          onInput: (event: Event) => update((event.target as HTMLInputElement).value) }),
-        errors.length ? h('p', { class: 'cfg-warning', id: 'cfg-' + field + '-error' }, errors.map(issue => issue.message).join(' ')) : null
-      ]);
-    }
     function productionRow(row: ProductionRow) {
       const errors = validated.value.issues.filter(issue => issue.rowId === row.id);
       return h('div', { key: row.id, class: ['cfg-production', errors.length && 'cfg-production-invalid',
@@ -163,7 +146,7 @@ export const ContextFreeGrammar = defineComponent({
         onClose: () => { popup.value = null; } }, { default: () => h('div', { class: 'cfg-dialog-body' }, validation ? [
           ...(validated.value.issues.length ? validated.value.issues.map((issue, index) => h('div', { class: 'cfg-issue-row', key: index }, [
             h('span', (issue.rowId !== undefined ? 'Production ' + (rows.value.findIndex(row => row.id === issue.rowId) + 1) + ': ' : '') + issue.message),
-            issue.rowId !== undefined || issue.field ? button('Locate', () => locate(index)) : null
+            issue.rowId !== undefined ? button('Locate', () => locate(index)) : null
           ])) : [h('p', { class: 'cfg-valid' }, 'All structural checks pass.')])
         ] : [
           h('p', 'This replaces the current in-memory grammar.'),
@@ -173,27 +156,27 @@ export const ContextFreeGrammar = defineComponent({
 
     return () => h('div', { class: 'cfg-workspace' }, [
       h('div', { class: 'cfg-main' }, [
-        card('Grammar', [
-          h('div', { class: 'cfg-symbols' }, [
-            symbolField('Terminals (Σ)', 'terminals', terminals.value, value => { terminals.value = value; }),
-            symbolField('Nonterminals', 'nonterminals', nonterminals.value, value => { nonterminals.value = value; })
-          ]),
-          h('p', { class: 'cfg-muted' }, 'S is the start symbol. Separate individual symbols with spaces or commas.')
-        ]),
         card('Productions', [
           h('div', { class: 'cfg-toolbar' }, [
             h('span', { class: 'cfg-muted' }, rows.value.length + ' rows · ' + (validated.value.grammar?.productions.length ?? '—') + ' distinct alternatives'),
             button(validated.value.issues.length ? '⚠ Check grammar' : '✓ Valid', () => { popup.value = 'validation'; }, false,
               { class: ['cfg-button', 'cfg-validation', validated.value.issues.length ? 'cfg-warning' : 'cfg-valid'] })
           ]),
-          h('p', { class: 'cfg-muted' }, 'One nonterminal on the left; comma-separated alternatives on the right. Use Λ for the empty word.'),
+          h('p', { class: 'cfg-muted' }, 'S starts the grammar. Uppercase letters are nonterminals; other letters and digits are terminals. Commas separate alternatives; use Λ for the empty word.'),
           h('div', { class: 'cfg-production-list' }, rows.value.map(productionRow)),
           button('+ Add production', addRow, rows.value.length >= MAX_ROWS, { class: 'cfg-button cfg-add' }),
           h('p', { class: 'cfg-muted', role: 'status' }, message.value || 'Enter adds another production row.')
         ])
       ]),
       h('aside', { class: 'cfg-sidebar', 'aria-label': 'Grammar tools and tests' }, [
-        testCard(), analysisCard(),
+        testCard(),
+        card('Inferred symbols', [
+          h('p', { class: 'cfg-muted' }, 'Terminals (Σ)'),
+          h('code', validated.value.terminals.join(', ') || '∅'),
+          h('p', { class: 'cfg-muted' }, 'Nonterminals'),
+          h('code', validated.value.nonterminals.join(', '))
+        ]),
+        analysisCard(),
         card('Workspace', [
           h('select', { class: 'cfg-input', value: String(exampleIndex.value), 'aria-label': 'Choose example grammar',
             onChange: (event: Event) => { exampleIndex.value = Number((event.target as HTMLSelectElement).value); } },

@@ -1,4 +1,4 @@
-import { graphDiagnostics, GRID, WIDTH, HEIGHT, addState, freePosition, type GraphMachine, type GraphRules, type Point, type GraphTrace } from '../../components/graph/model.ts';
+import { graphDiagnostics, alphabetIssue, labelIssue, normalizeWord, replaceTransitions, GRID, WIDTH, HEIGHT, addState, freePosition, type GraphMachine, type GraphRules, type Point, type GraphTrace } from '../../components/graph/model.ts';
 export function exampleMachine(): GraphMachine {
   return {
     alphabet: ['a', 'b'], starts: [0], nextId: 2,
@@ -14,10 +14,11 @@ export function targetFor(machine: GraphMachine, from: number, symbol: string): 
   return machine.transitions.find(t => t.from === from && t.symbol === symbol)?.to ?? null;
 }
 export function setTransition(machine: GraphMachine, from: number, symbol: string, to: number | null): void {
-  if (!machine.alphabet.includes(symbol) || !machine.states.some(s => s.id === from)
-      || (to !== null && !machine.states.some(s => s.id === to))) return;
-  machine.transitions = machine.transitions.filter(t => t.from !== from || t.symbol !== symbol);
-  if (to !== null) machine.transitions.push({ from, to, symbol });
+  if (labelIssue('fa', symbol) || !machine.states.some(s => s.id === from) ||
+      (to !== null && !machine.states.some(s => s.id === to))) return;
+  const transitions = machine.transitions.filter(t => t.from !== from || t.symbol !== symbol);
+  if (to !== null) transitions.push({ from, to, symbol });
+  if (!alphabetIssue(transitions)) replaceTransitions(machine, transitions);
 }
 export function missingTransitions(machine: GraphMachine): { from: number; symbol: string }[] {
   return machine.states.flatMap(s => machine.alphabet
@@ -43,7 +44,7 @@ export function completeWithSink(machine: GraphMachine): boolean {
   return true;
 }
 export function trace(machine: GraphMachine, input: string): GraphTrace {
-  const symbols = Array.from(input === 'Λ' || input === 'ʌ' ? '' : input);
+  const symbols = Array.from(normalizeWord(input));
   const invalid = symbols.find(s => !machine.alphabet.includes(s));
   if (invalid !== undefined) return { error: 'Outside alphabet: ' + invalid, states: [], symbols, accepted: false };
   if (issues(machine).length || machine.starts.length !== 1) {
@@ -62,8 +63,12 @@ export function trace(machine: GraphMachine, input: string): GraphTrace {
 export const faRules: GraphRules = {
   kind: 'fa', title: 'Finite automaton', example: exampleMachine, issues, trace,
   connect(machine, from, to, symbol) {
-    if (!machine.alphabet.includes(symbol)) return 'Choose one alphabet symbol.';
+    const invalid = labelIssue('fa', symbol);
+    if (invalid) return invalid;
+    if (!machine.states.some(s => s.id === from) || !machine.states.some(s => s.id === to)) return 'Select existing states.';
     if (targetFor(machine, from, symbol) !== null) return 'That source already has a transition for ' + symbol + '. Edit its destination in Properties.';
+    const limit = alphabetIssue([...machine.transitions, { from, to, symbol }]);
+    if (limit) return limit;
     setTransition(machine, from, symbol, to);
     return '';
   }

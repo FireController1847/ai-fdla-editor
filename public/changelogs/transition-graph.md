@@ -1,5 +1,9 @@
 # Transition Graph
 
+## v0.5.0
+
+- **Editor:** Infer the alphabet from transition words, excluding null labels. Remove explicit alphabet editing and allow new symbols directly in labels.
+
 ## v0.4.0
 
 - **Workspace:** Export and import versioned TG JSON documents, including null and string labels, and automatically restore and save the active draft through the shared IndexedDB workspace API.

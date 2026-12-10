@@ -6,55 +6,45 @@ export const MAX_ALTERNATIVES = 128;
 export interface ProductionRow { id: number; lhs: string; rhs: string }
 export interface Production { lhs: string; rhs: string[]; rowId: number }
 export interface Grammar { terminals: string[]; nonterminals: string[]; productions: Production[] }
-export interface GrammarIssue { message: string; rowId?: number; field?: 'terminals' | 'nonterminals' }
-export interface GrammarValidation { grammar: Grammar | null; issues: GrammarIssue[] }
+export interface GrammarIssue { message: string; rowId?: number }
+export interface GrammarValidation { grammar: Grammar | null; issues: GrammarIssue[]; terminals: string[]; nonterminals: string[] }
 
 export const isNull = (text: string): boolean => text === NULL_WORD || text === 'ʌ' || text === 'λ' || text === 'ε';
 export const showWord = (symbols: readonly string[]): string => symbols.join('') || NULL_WORD;
 
-function symbols(text: string, nonterminal: boolean): string[] {
-  const values = Array.from(text.replace(/[\s,]/gu, ''));
-  if (values.length > 32) throw new Error('Use at most 32 individual symbols.');
-  if (nonterminal && !values.includes(START)) throw new Error('Include S, the start nonterminal.');
-  if (values.some(s => isNull(s) || !(nonterminal ? /^\p{Lu}$/u : /^[\p{L}\p{N}]$/u).test(s))) {
-    throw new Error(nonterminal ? 'Use uppercase letters for nonterminals.' : 'Use individual letters or digits for terminals; Λ is not a terminal.');
-  }
-  if (new Set(values).size !== values.length) throw new Error('Symbols must be unique.');
-  return values;
-}
+const isNonterminal = (s: string): boolean => !isNull(s) && /^\p{Lu}$/u.test(s);
+const isTerminal = (s: string): boolean => !isNull(s) && !isNonterminal(s) && /^[\p{L}\p{N}]$/u.test(s);
 
-export function validate(terminalsText: string, nonterminalsText: string, rows: readonly ProductionRow[]): GrammarValidation {
+export function validate(rows: readonly ProductionRow[]): GrammarValidation {
   const issues: GrammarIssue[] = [];
-  let terminals: string[] = [], nonterminals: string[] = [];
-  try { terminals = symbols(terminalsText, false); }
-  catch (error) { issues.push({ field: 'terminals', message: (error as Error).message }); }
-  try { nonterminals = symbols(nonterminalsText, true); }
-  catch (error) { issues.push({ field: 'nonterminals', message: (error as Error).message }); }
-  if (terminals.some(s => nonterminals.includes(s))) issues.push({ field: 'terminals', message: 'Terminals and nonterminals must be disjoint.' });
-  if (issues.length) return { grammar: null, issues };
-  const alphabet = new Set([...terminals, ...nonterminals]);
+  const terminals = new Set<string>();
+  const nonterminals = new Set<string>([START]);
   const productions: Production[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
     const lhs = row.lhs.trim();
-    if (!nonterminals.includes(lhs)) {
-      issues.push({ rowId: row.id, message: 'Left side must be exactly one declared nonterminal.' });
+    if (!isNonterminal(lhs)) {
+      issues.push({ rowId: row.id, message: 'Left side must be exactly one uppercase nonterminal.' });
       continue;
     }
+    nonterminals.add(lhs);
     const alternatives = row.rhs.split(/[,|]/u).map(value => value.replace(/\s/gu, ''));
     for (const alternative of alternatives) {
       if (!alternative) { issues.push({ rowId: row.id, message: 'Enter an alternative or Λ for the empty word.' }); continue; }
       const rhs = isNull(alternative) ? [] : Array.from(alternative);
       if (rhs.length > MAX_RHS) { issues.push({ rowId: row.id, message: 'Each alternative may contain at most 64 symbols.' }); continue; }
-      const unknown = rhs.find(s => !alphabet.has(s));
-      if (unknown !== undefined) { issues.push({ rowId: row.id, message: 'Undeclared symbol: ' + unknown + '.' }); continue; }
+      const invalid = rhs.find(s => !isTerminal(s) && !isNonterminal(s));
+      if (invalid !== undefined) { issues.push({ rowId: row.id, message: 'Invalid symbol: ' + invalid + '. Use Λ only as a complete alternative.' }); continue; }
+      for (const s of rhs) (isNonterminal(s) ? nonterminals : terminals).add(s);
       const key = JSON.stringify([lhs, rhs]);
       if (!seen.has(key)) { seen.add(key); productions.push({ lhs, rhs, rowId: row.id }); }
     }
   }
   if (!productions.some(p => p.lhs === START)) issues.push({ message: 'At least one production must have S on the left.' });
   if (productions.length > MAX_ALTERNATIVES) issues.push({ message: 'Use at most 128 distinct production alternatives.' });
-  return { grammar: issues.length ? null : { terminals, nonterminals, productions }, issues };
+  if (terminals.size > 32 || nonterminals.size > 32) issues.push({ message: 'Use at most 32 terminal and 32 nonterminal symbols.' });
+  const inferred = { terminals: [...terminals].sort(), nonterminals: [...nonterminals].sort((a, b) => a === b ? 0 : a === START ? -1 : b === START ? 1 : a.localeCompare(b)) };
+  return { ...inferred, grammar: issues.length ? null : { ...inferred, productions }, issues };
 }
 
 export function summarize(grammar: Grammar) {

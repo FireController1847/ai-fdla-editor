@@ -25,8 +25,11 @@ kind is fa or tg. A TG null label is the empty string, not the display marker
 designations are explicit. The format intentionally excludes viewport,
 selection, test words, and other transient controls. Files are limited to
 16 MiB. Decoding reconstructs plain objects and checks version, kind,
-alphabet, ID uniqueness, labels, endpoints, grid bounds, separation and
-transition restrictions. An incomplete FA (missing destinations) is a valid
+inferred alphabet, ID uniqueness, labels, endpoints, grid bounds, separation
+and transition restrictions. The v1 alphabet array remains in exports for
+compatibility, but its contents are recalculated from transitions on import
+and local hydration. Previously declared symbols unused by any edge are
+therefore not retained; test words do not change the inferred alphabet. An incomplete FA (missing destinations) is a valid
 draft, not an invalid document. Unsupported or malformed input never
 replaces the editor. There is no FA/TG conversion during import.
 

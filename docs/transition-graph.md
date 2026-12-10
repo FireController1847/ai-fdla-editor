@@ -36,3 +36,9 @@ Missing transitions, multiple start states, null transitions and nondeterminism
 are valid TG behavior and are not highlighted as errors.
 
 See [graph JSON and local drafts](graph-document.md) for file format and autosave behavior.
+
+The input alphabet is inferred from the individual symbols in all edge labels.
+Null edges contribute no symbols; a null-only TG is supported. Enter new
+letters or digits directly in the transition label field, without declaring
+an alphabet first. Deleting a symbol's last occurrence removes it from the
+inferred alphabet.

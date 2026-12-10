@@ -27,3 +27,7 @@ layout and appearance, never state coordinates or edge geometry.
 Graph file encoding and decoding live in graph-document.ts; graph-draft.ts
 owns revision-checked IndexedDB hydration and autosave. Both are shared by
 FA and TG. See [Graph JSON and local drafts](graph-document.md).
+
+Graph alphabets are derived from transition labels by inferAlphabet and
+updated through replaceTransitions; the JSON v1 alphabet field is retained
+as a derived snapshot, not a separate editable declaration.
